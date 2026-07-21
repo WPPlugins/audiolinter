@@ -1,0 +1,2369 @@
+.audiolinter-admin-shell {
+  max-width: 1180px;
+}
+
+.audiolinter-page-hero {
+  display: grid;
+  gap: 18px;
+  margin: 18px 0 22px;
+  padding: 24px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at top right, rgba(185, 79, 34, 0.12), transparent 32%),
+    linear-gradient(180deg, #fffaf4 0%, #f4efe6 100%);
+  box-shadow: 0 18px 40px rgba(38, 25, 10, 0.07);
+}
+
+.audiolinter-eyebrow {
+  margin: 0 0 8px;
+  color: #853313;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.audiolinter-page-hero h1 {
+  margin: 0;
+}
+
+.audiolinter-page-intro {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: #50575e;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.audiolinter-page-actions {
+  margin: 14px 0 0;
+}
+
+.audiolinter-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.audiolinter-stat-card,
+.audiolinter-card {
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 16px;
+  background: #fff8f0;
+  box-shadow: 0 12px 30px rgba(38, 25, 10, 0.05);
+}
+
+.audiolinter-stat-card {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+}
+
+.audiolinter-stat-label {
+  color: #646970;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.audiolinter-stat-value {
+  color: #1d2327;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.audiolinter-stat-meta {
+  color: #50575e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.audiolinter-stat-detail {
+  color: #7a8188;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.audiolinter-card {
+  margin-top: 20px;
+}
+
+.audiolinter-card-spacious {
+  padding: 22px 24px;
+}
+
+.audiolinter-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.audiolinter-card-title {
+  margin: 0;
+}
+
+.audiolinter-card-copy {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: #50575e;
+  line-height: 1.55;
+}
+
+.audiolinter-table-wrap {
+  overflow-x: auto;
+}
+
+.audiolinter-results-table th,
+.audiolinter-results-table td {
+  vertical-align: middle;
+}
+
+.audiolinter-results-table th:first-child,
+.audiolinter-results-table td:first-child {
+  min-width: 220px;
+}
+
+.audiolinter-settings-grid {
+  display: grid;
+  gap: 20px;
+  max-width: 980px;
+}
+
+.audiolinter-settings-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.audiolinter-settings-form {
+  display: grid;
+  gap: 18px;
+}
+
+.audiolinter-settings-panel {
+  padding: 18px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, #fffaf4 0%, #fdf8f0 100%);
+}
+
+.audiolinter-settings-panel-muted {
+  background:
+    linear-gradient(180deg, #faf5ec 0%, #f4efe6 100%);
+}
+
+.audiolinter-settings-panel-header {
+  margin-bottom: 16px;
+}
+
+.audiolinter-settings-panel-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.audiolinter-settings-panel-header p {
+  margin: 8px 0 0;
+  max-width: 640px;
+  color: #646970;
+  line-height: 1.55;
+}
+
+.audiolinter-setting-field + .audiolinter-setting-field {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(56, 42, 25, 0.14);
+}
+
+.audiolinter-setting-label {
+  display: block;
+  color: #1d2327;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.audiolinter-setting-help {
+  margin: 0 0 10px;
+  max-width: 620px;
+  color: #646970;
+  line-height: 1.55;
+}
+
+.audiolinter-settings-form input.regular-text,
+.audiolinter-settings-form input[type="url"],
+.audiolinter-settings-form input[type="text"] {
+  max-width: 420px;
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+  border-color: rgba(56, 42, 25, 0.24);
+  box-shadow: inset 0 1px 2px rgba(38, 25, 10, 0.04);
+}
+
+.audiolinter-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.audiolinter-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background: #fffaf4;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.audiolinter-choice-card:hover {
+  border-color: #b94f22;
+  box-shadow: 0 10px 18px rgba(185, 79, 34, 0.1);
+  transform: translateY(-1px);
+}
+
+.audiolinter-choice-card input {
+  margin: 0;
+}
+
+.audiolinter-choice-card-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.audiolinter-choice-card-copy span {
+  color: #646970;
+  font-size: 12px;
+}
+
+.audiolinter-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf4 0%, #f4efe6 100%);
+}
+
+.audiolinter-consent-field--required .audiolinter-toggle-row {
+  border: 2px solid #d63638;
+  background: linear-gradient(180deg, #fff6f6 0%, #fdecec 100%);
+  box-shadow: 0 0 0 4px rgba(214, 54, 56, 0.08);
+}
+
+.audiolinter-consent-required-badge {
+  margin: 0 0 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #d63638;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audiolinter-toggle-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.audiolinter-toggle-copy span {
+  color: #646970;
+  line-height: 1.5;
+}
+
+.audiolinter-toggle-control input {
+  width: 18px;
+  height: 18px;
+}
+
+.audiolinter-settings-advanced {
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 16px;
+  background: #faf5ec;
+  padding: 0 18px 18px;
+}
+
+.audiolinter-settings-advanced summary {
+  width: fit-content;
+  margin: 0;
+  padding: 16px 0 14px;
+  cursor: pointer;
+  font-weight: 700;
+  color: #853313;
+  list-style: none;
+}
+
+.audiolinter-help-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.audiolinter-help-steps {
+  display: grid;
+  gap: 14px;
+}
+
+.audiolinter-help-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf4 0%, #fdf8f0 100%);
+}
+
+.audiolinter-help-step h3,
+.audiolinter-help-topic h3 {
+  margin: 0 0 6px;
+}
+
+.audiolinter-help-step p,
+.audiolinter-help-topic p {
+  margin: 0;
+  color: #646970;
+  line-height: 1.6;
+}
+
+.audiolinter-help-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #b94f22;
+  color: #fff;
+  font-weight: 700;
+}
+
+.audiolinter-help-topic-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.audiolinter-help-topic {
+  padding: 16px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf4 0%, #fdf8f0 100%);
+}
+
+.audiolinter-help-checklist {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.audiolinter-help-checklist li {
+  line-height: 1.55;
+}
+
+.audiolinter-settings-grid .submit {
+  margin: 18px 0 0;
+  padding: 0;
+}
+
+.audiolinter-settings-grid .submit .button-primary {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+/* Brand the primary action buttons on the three full-width admin pages.
+   Scoped under .audiolinter-admin-shell so global wp-admin buttons are
+   untouched; secondary .button keeps the native WP look on purpose. */
+.audiolinter-admin-shell .button-primary {
+  background: #b94f22;
+  border-color: #853313;
+  color: #fff8f0;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(38, 25, 10, 0.12);
+}
+.audiolinter-admin-shell .button-primary:hover,
+.audiolinter-admin-shell .button-primary:focus {
+  background: #853313;
+  border-color: #853313;
+  color: #fff;
+}
+.audiolinter-admin-shell .button-primary:focus-visible {
+  outline: 2px solid #b94f22;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.audiolinter-meta-box {
+  display: grid;
+  gap: 14px;
+}
+
+.audiolinter-meta-box-panel {
+  padding: 14px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, #fffaf4 0%, #f4efe6 100%);
+}
+
+.audiolinter-meta-label,
+.audiolinter-meta-copy {
+  margin: 0 0 8px;
+}
+
+.audiolinter-meta-copy {
+  color: #50575e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.audiolinter-meta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.audiolinter-meta-usage-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.audiolinter-stat-card-compact {
+  padding: 12px 14px;
+  gap: 4px;
+}
+
+.audiolinter-stat-card-compact .audiolinter-stat-value {
+  font-size: 15px;
+}
+
+.audiolinter-feedback {
+  border-radius: 8px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  background: #f6f7f7;
+  color: #1d2327;
+  min-height: 60px;
+  padding: 10px;
+  line-height: 1.4;
+}
+
+.audiolinter-feedback.state-green {
+  border-color: #1f8f4d;
+  background: #ecf9f0;
+}
+
+.audiolinter-feedback.state-orange {
+  border-color: #c96b00;
+  background: #fff4e8;
+}
+
+.audiolinter-feedback.state-red {
+  border-color: #ba1a1a;
+  background: #fdecec;
+}
+
+.audiolinter-notice-list {
+  display: grid;
+  gap: 8px;
+}
+
+.audiolinter-inline-notice {
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-left: 4px solid #b94f22;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff 0%, #f6f8fa 100%);
+  color: #1d2327;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 10px 12px;
+}
+
+.audiolinter-inline-notice strong {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.audiolinter-support-link {
+  font-weight: 600;
+}
+
+.audiolinter-support-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+}
+
+.audiolinter-support-dialog__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.audiolinter-support-dialog__panel {
+  position: relative;
+  z-index: 1;
+  width: min(640px, calc(100vw - 32px));
+  margin: 6vh auto 0;
+  padding: 24px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf4 0%, #f4efe6 100%);
+  box-shadow: 0 22px 60px rgba(38, 25, 10, 0.24);
+}
+
+.audiolinter-support-dialog__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  color: #50575e;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.audiolinter-support-dialog__textarea {
+  width: 100%;
+  min-height: 112px;
+  margin-top: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 42, 25, 0.24);
+  border-radius: 12px;
+  background: #fffaf4;
+}
+
+.audiolinter-support-dialog__select {
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: 14px;
+}
+
+.audiolinter-support-dialog__textarea--mono {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 12px;
+}
+
+.audiolinter-support-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.audiolinter-support-dialog__status {
+  margin: 12px 0 0;
+  color: #50575e;
+  font-size: 12px;
+}
+
+.audiolinter-spinner {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #dcdcde;
+  border-top-color: #b94f22;
+  border-radius: 50%;
+  animation: audiolinter-spin 0.9s linear infinite;
+}
+
+.audiolinter-spinner.is-hidden {
+  display: none;
+}
+
+@keyframes audiolinter-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.audiolinter-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 99999;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.audiolinter-modal-content {
+  background: #fff8f0;
+  border-radius: 20px;
+  max-width: 1040px;
+  width: 92%;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px;
+  position: relative;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
+}
+
+.audiolinter-close-btn {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.audiolinter-modal-content h2 .dashicons {
+  position: relative;
+  color: #b94f22;
+  cursor: help;
+}
+
+.audiolinter-modal-content h2 .dashicons::after {
+  content: attr(title);
+  position: absolute;
+  left: 22px;
+  top: -6px;
+  min-width: 280px;
+  max-width: 420px;
+  background: #1d2327;
+  color: #fff;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease-in-out;
+  z-index: 2;
+}
+
+.audiolinter-modal-content h2 .dashicons:hover::after {
+  opacity: 1;
+}
+
+.audiolinter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.audiolinter-tab-btn {
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  background: #fff8f0;
+  color: #1d1a17;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.audiolinter-tab-btn.active {
+  border-color: #b94f22;
+  background: rgba(185, 79, 34, 0.1);
+  color: #853313;
+}
+
+.audiolinter-tab-info {
+  background: #fff8f0;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-left: 4px solid #b94f22;
+  border-radius: 8px;
+  color: #1d2327;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.audiolinter-explainer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.audiolinter-explainer-col h4 {
+  margin: 0 0 5px 0;
+  font-size: 13px;
+  color: #1d2327;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.audiolinter-badge-target {
+  background: #d1e7dd;
+  color: #0f5132;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.audiolinter-badge-critical {
+  background: #f8d7da;
+  color: #842029;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.audiolinter-badge-passed {
+  color: #0f5132;
+  background: #d1e7dd;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 12px;
+  display: inline-block;
+}
+
+.audiolinter-badge-failed {
+  color: #842029;
+  background: #f8d7da;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-size: 12px;
+  display: inline-block;
+}
+
+.audiolinter-chart-container {
+  margin-bottom: 14px;
+  position: relative;
+  height: 300px;
+  width: 100%;
+}
+
+.audiolinter-chart-container canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.audiolinter-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.audiolinter-action-item {
+  background: #fff8f0;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(38, 25, 10, 0.08);
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Accent the LUFS/peak rows with the same brand hues as the chart series
+   (was off-brand Chart.js blue/pink). */
+.item-lufs {
+  border-left: 4px solid #b94f22;
+}
+
+.item-peak {
+  border-left: 4px solid #ba1a1a;
+}
+
+.item-deadair {
+  border-left: 4px solid #ff9f40;
+}
+
+.audiolinter-time-badge {
+  background: #f0f0f1;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+  font-family: monospace;
+}
+
+.audiolinter-info-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #b94f22;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.audiolinter-info-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.audiolinter-info-details summary:hover {
+  color: #853313;
+}
+
+.audiolinter-info-details .audiolinter-explainer-grid {
+  margin-top: 15px;
+}
+
+.audiolinter-processing-notice {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(185, 79, 34, 0.25);
+  background: rgba(185, 79, 34, 0.1);
+  color: #853313;
+}
+
+.audiolinter-processing-notice.is-active {
+  display: flex;
+}
+
+.audiolinter-processing-notice.is-error {
+  border-color: #f0c9c9;
+  background: #fff5f5;
+  color: #842029;
+}
+
+.audiolinter-processing-text {
+  font-weight: 600;
+  animation: audiolinter-pulse 1.4s ease-in-out infinite;
+}
+
+.audiolinter-modal-content.is-busy {
+  cursor: progress;
+}
+
+.audiolinter-metric-value {
+  font-weight: 700;
+}
+
+.audiolinter-metric-value.is-green {
+  color: #1f8f4d;
+}
+
+.audiolinter-metric-value.is-red {
+  color: #ba1a1a;
+}
+
+.audiolinter-fix-box {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.audiolinter-fix-box.is-green {
+  background: #eef8ee;
+  border-color: #c3e6c3;
+}
+
+.audiolinter-fix-box.is-red {
+  background: #fff5f5;
+  border-color: #f0c9c9;
+}
+
+.audiolinter-fix-box.is-processing {
+  background: rgba(185, 79, 34, 0.1);
+  border-color: rgba(185, 79, 34, 0.25);
+}
+
+.audiolinter-fix-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.audiolinter-fix-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.audiolinter-fix-download {
+  margin-top: 12px;
+}
+
+/* Brand the native <audio> so it reads as part of the warm surface instead of
+   a stock grey browser pill. The controls bar stays native (cross-browser
+   safe); we frame it with the brand surface, hairline and rounded corners. */
+.audiolinter-fix-download audio {
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: #fff8f0;
+  box-shadow: inset 0 0 0 1px rgba(56, 42, 25, 0.14);
+}
+.audiolinter-fix-download audio:focus-visible {
+  outline: 2px solid #b94f22;
+  outline-offset: 2px;
+}
+
+.audiolinter-fix-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.audiolinter-fix-status.is-fixed {
+  background: #dcefdc;
+  color: #155724;
+}
+
+.audiolinter-fix-status.is-fixing,
+.audiolinter-fix-status.is-reanalyzing {
+  background: rgba(185, 79, 34, 0.1);
+  color: #853313;
+}
+
+.audiolinter-fix-status.is-expired {
+  background: #f8d7da;
+  color: #842029;
+}
+
+.audiolinter-fix-meta {
+  color: #50575e;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0 0 12px;
+}
+
+/* Advisory shown when a repaired file is loudness-compliant but still has dead
+   air (a content issue the cloud fix can't solve). */
+.audiolinter-fix-deadair-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(183, 121, 31, 0.1);
+  border-left: 4px solid #b7791f;
+  color: #8a5a12;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.audiolinter-processing-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 782px) {
+  .audiolinter-page-hero,
+  .audiolinter-card-spacious {
+    padding: 18px;
+  }
+
+  .audiolinter-results-table th:first-child,
+  .audiolinter-results-table td:first-child {
+    min-width: 180px;
+  }
+
+  .audiolinter-meta-actions .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .audiolinter-choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .audiolinter-toggle-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@keyframes audiolinter-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.audiolinter-quota-upsell {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
+}
+
+.audiolinter-upsell-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.audiolinter-upsell-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.audiolinter-upsell-content {
+  flex: 1;
+}
+
+.audiolinter-upsell-title {
+  font-weight: 600;
+  color: #7c2d12;
+  margin-bottom: 6px;
+}
+
+.audiolinter-upsell-message {
+  margin: 0 0 12px;
+  color: #9a3412;
+  line-height: 1.5;
+}
+
+.audiolinter-upsell-actions-container {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.audiolinter-upsell-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.audiolinter-upsell-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #9a3412;
+}
+
+.audiolinter-status-link {
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+}
+
+.audiolinter-status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.audiolinter-status-dot.is-passed {
+  background: #0f5132;
+}
+
+.audiolinter-status-dot.is-failed {
+  background: #ba1a1a;
+}
+
+.audiolinter-status-dot.is-aborted {
+  background: #842029;
+}
+
+.audiolinter-spinner-align {
+  float: none;
+  margin-top: 0;
+  margin-right: 4px;
+}
+
+.audiolinter-spinner-no-float {
+  float: none;
+  margin: 0;
+}
+
+.audiolinter-tooltip {
+  cursor: help;
+  border-bottom: 1px dotted #888;
+}
+
+/* ----- U4: shared states ------------------------------------------------- */
+/* Determinate upload bar on the dashboard, matching the editor + cloud-poll
+   progress so the loading language is consistent across all plugin screens. */
+.audiolinter-busy-bar {
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgba(185, 79, 34, 0.15);
+  overflow: hidden;
+}
+.audiolinter-busy-bar__fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #853313 0%, #b94f22 100%);
+  transition: width 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Moving shimmer on every progress bar. The backend reports analysis in
+   discrete phases (no granular %), so the bar can jump between phases; the
+   shimmer keeps it visibly "alive" during the wait. Compositor-only transform,
+   reduced-motion disables it. */
+.audiolinter-busy-bar__fill,
+.audiolinter-task-progress__bar,
+.audiolinter-meta-box .audiolinter-progress__bar {
+  position: relative;
+  overflow: hidden;
+}
+.audiolinter-busy-bar__fill::after,
+.audiolinter-task-progress__bar::after,
+.audiolinter-meta-box .audiolinter-progress__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 248, 240, 0.4) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: audiolinter-bar-shimmer 1.4s linear infinite;
+}
+@keyframes audiolinter-bar-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+.audiolinter-processing-notice .audiolinter-processing-inline {
+  width: 100%;
+}
+/* Disabled upsell fallback link (no checkout URL configured). */
+.audiolinter-upsell-links a.is-disabled {
+  pointer-events: none;
+  opacity: 0.6;
+}
+/* Branded empty state (e.g. dashboard table with no analyses yet). */
+.audiolinter-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 28px 16px;
+}
+.audiolinter-empty-state__icon {
+  width: 34px;
+  height: 34px;
+  font-size: 34px;
+  color: #b94f22;
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+.audiolinter-empty-state__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1d1a17;
+}
+.audiolinter-empty-state__copy {
+  margin: 0;
+  max-width: 360px;
+  font-size: 12px;
+  color: #5f564d;
+  line-height: 1.5;
+}
+
+/* ----- U5: insights modal — two-column layout ---------------------------- */
+.audiolinter-insights-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 26px;
+  align-items: start;
+  margin-top: 18px;
+  transition: grid-template-columns 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Collapsed sidebar: column shrinks to the toggle, chart gets the room. */
+.audiolinter-insights-layout:has(.audiolinter-insights-aside.is-collapsed) {
+  grid-template-columns: 44px 1fr;
+}
+.audiolinter-insights-aside {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.audiolinter-insights-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 10px 5px 8px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 999px;
+  background: #fff8f0;
+  color: #5f564d;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+.audiolinter-insights-toggle:hover {
+  border-color: #b94f22;
+  color: #853313;
+}
+.audiolinter-insights-toggle .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.audiolinter-insights-aside.is-collapsed .audiolinter-insights-toggle .dashicons {
+  transform: rotate(180deg);
+}
+.audiolinter-insights-aside.is-collapsed .audiolinter-insights-toggle__label {
+  display: none;
+}
+.audiolinter-insights-aside__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.audiolinter-insights-aside.is-collapsed .audiolinter-insights-aside__body {
+  display: none;
+}
+.audiolinter-insights-main {
+  /* min-width:0 lets the responsive chart canvas shrink inside the grid
+     instead of forcing the column wider. */
+  min-width: 0;
+}
+.audiolinter-insights-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-left: 4px solid rgba(56, 42, 25, 0.14);
+  border-radius: 14px;
+  background: #fffaf4;
+}
+.audiolinter-insights-summary.state-green {
+  border-left-color: #196c58;
+}
+.audiolinter-insights-summary.state-red {
+  border-left-color: #9b291b;
+}
+.audiolinter-insights-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 11px 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.audiolinter-insights-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.audiolinter-insights-summary.state-green .audiolinter-insights-pill {
+  color: #196c58;
+  background: rgba(25, 108, 88, 0.1);
+}
+.audiolinter-insights-summary.state-red .audiolinter-insights-pill {
+  color: #9b291b;
+  background: rgba(155, 41, 27, 0.1);
+}
+.audiolinter-insights-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.audiolinter-insights-filename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #5f564d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audiolinter-insights-filename .dashicons {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  font-size: 15px;
+  color: #b94f22;
+}
+.audiolinter-insights-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 1px solid rgba(56, 42, 25, 0.14);
+  border-radius: 9px;
+  background: #fff8f0;
+}
+.audiolinter-insights-chip.is-bad {
+  border-color: #9b291b;
+  background: rgba(155, 41, 27, 0.1);
+}
+.audiolinter-insights-chip__label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #5f564d;
+}
+.audiolinter-insights-chip__value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d1a17;
+}
+.audiolinter-insights-chip.is-bad .audiolinter-insights-chip__value {
+  color: #9b291b;
+}
+/* In the sidebar the fix box is already inside a card column — flatten it. */
+.audiolinter-insights-aside .audiolinter-fix-box {
+  margin-top: 0;
+}
+.audiolinter-insights-aside .audiolinter-fix-download audio {
+  width: 100%;
+}
+/* Trim the fix button: was visually heavy in the narrow column. */
+.audiolinter-insights-aside .audiolinter-fix-actions {
+  margin-top: 10px;
+}
+.audiolinter-insights-aside .audiolinter-fix-actions .button-primary {
+  width: 100%;
+  min-height: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  border-radius: 10px;
+  box-shadow: none;
+}
+@media (max-width: 960px) {
+  .audiolinter-insights-layout,
+  .audiolinter-insights-layout:has(.audiolinter-insights-aside.is-collapsed) {
+    grid-template-columns: 1fr;
+  }
+  .audiolinter-insights-aside {
+    position: static;
+  }
+  .audiolinter-insights-toggle {
+    display: none;
+  }
+  .audiolinter-insights-aside.is-collapsed .audiolinter-insights-aside__body {
+    display: flex;
+  }
+  /* The 300px chart is too tall on phones; tighten it. */
+  .audiolinter-chart-container {
+    height: 220px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-insights-layout,
+  .audiolinter-insights-toggle .dashicons {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-busy-bar__fill {
+    transition: none;
+  }
+  .audiolinter-busy-bar__fill::after,
+  .audiolinter-task-progress__bar::after,
+  .audiolinter-meta-box .audiolinter-progress__bar::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* =========================================================================
+   AudioLinter — branded editor metabox skin (v1)
+   Scoped entirely under .audiolinter-meta-box so it never leaks into the
+   wider wp-admin chrome or other AudioLinter admin screens. Palette/tokens
+   mirror the marketing site (warm editorial: cream surfaces, terracotta
+   accent, deep-green success, ink text).
+   ========================================================================= */
+.audiolinter-meta-box {
+  --al-bg: #f4efe6;
+  --al-surface: #fffaf4;
+  --al-surface-strong: #fff8f0;
+  --al-ink: #1d1a17;
+  --al-ink-soft: #5f564d;
+  --al-line: rgba(56, 42, 25, 0.14);
+  --al-accent: #b94f22;
+  --al-accent-deep: #853313;
+  --al-accent-soft: rgba(185, 79, 34, 0.10);
+  --al-success: #196c58;
+  --al-success-soft: rgba(25, 108, 88, 0.10);
+  --al-warning: #b7791f;
+  --al-warning-soft: rgba(183, 121, 31, 0.12);
+  --al-danger: #9b291b;
+  --al-danger-soft: rgba(155, 41, 27, 0.10);
+  --al-radius-lg: 16px;
+  --al-radius-md: 12px;
+  --al-radius-sm: 9px;
+  --al-shadow: 0 14px 38px rgba(38, 25, 10, 0.10);
+  --al-shadow-sm: 0 2px 8px rgba(38, 25, 10, 0.06);
+  --al-gap: 14px;
+  --al-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* The Gutenberg document sidebar is narrow (~280px). Stay inside it: no
+     negative horizontal margins, border-box everywhere, never exceed 100%. */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 10px; /* tighten the inter-element rhythm (base rule sets 14px) */
+  overflow-x: hidden;
+  /* No container background — blend with the native sidebar so only the
+     individual surfaces (panel, chips, result) carry color. */
+  background: none;
+  color: var(--al-ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Reclaim the wide default metabox gutter so the panel uses the sidebar width. */
+#audiolinter_meta_box > .inside {
+  margin: 0;
+  padding: 8px 10px 10px;
+}
+
+.audiolinter-meta-box *,
+.audiolinter-meta-box *::before,
+.audiolinter-meta-box *::after {
+  box-sizing: border-box;
+}
+.audiolinter-meta-box .audiolinter-meta-actions > *,
+.audiolinter-meta-box .audiolinter-stat-card > * {
+  min-width: 0;
+}
+.audiolinter-meta-box,
+.audiolinter-meta-box p,
+.audiolinter-meta-box .audiolinter-feedback,
+.audiolinter-meta-box .audiolinter-inline-notice {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.audiolinter-meta-box .audiolinter-meta-box-panel {
+  background: var(--al-surface-strong);
+  border: 1px solid var(--al-line);
+  border-radius: var(--al-radius-md);
+  box-shadow: none;
+  padding: 10px;
+}
+
+.audiolinter-meta-box .audiolinter-meta-label strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  color: var(--al-ink);
+}
+
+.audiolinter-meta-box .audiolinter-meta-copy {
+  margin: 2px 0 8px;
+  font-size: 11px;
+  color: var(--al-ink-soft);
+}
+
+/* Branded dropzone (U2). A real <input type="file"> sits transparently on top
+   so click, keyboard focus and native drag-and-drop all work even without JS;
+   the inner layer underneath provides the branded surface, hint and states.
+   JS only adds the .is-dragover highlight and the filename chip. */
+.audiolinter-meta-box .audiolinter-dropzone {
+  position: relative;
+  border: 1px dashed var(--al-line);
+  border-radius: var(--al-radius-sm);
+  background: var(--al-surface);
+  transition: border-color 160ms var(--al-ease), background-color 160ms var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-dropzone__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.audiolinter-meta-box .audiolinter-dropzone__input:disabled {
+  cursor: not-allowed;
+}
+.audiolinter-meta-box .audiolinter-dropzone__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 14px 12px;
+  pointer-events: none;
+}
+.audiolinter-meta-box .audiolinter-dropzone__icon {
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
+  color: var(--al-accent);
+  transition: color 160ms var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-dropzone__primary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--al-ink);
+}
+.audiolinter-meta-box .audiolinter-dropzone__browse {
+  color: var(--al-accent-deep);
+  text-decoration: underline;
+}
+.audiolinter-meta-box .audiolinter-dropzone__hint {
+  font-size: 11px;
+  color: var(--al-ink-soft);
+}
+.audiolinter-meta-box .audiolinter-dropzone__file {
+  margin-top: 4px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--al-accent-soft);
+  color: var(--al-accent-deep);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audiolinter-meta-box .audiolinter-dropzone:hover,
+.audiolinter-meta-box .audiolinter-dropzone:focus-within,
+.audiolinter-meta-box .audiolinter-dropzone.is-dragover {
+  border-color: var(--al-accent);
+  background: var(--al-accent-soft);
+}
+.audiolinter-meta-box .audiolinter-dropzone.is-dragover {
+  border-style: solid;
+}
+.audiolinter-meta-box .audiolinter-dropzone.has-file .audiolinter-dropzone__icon {
+  color: var(--al-success);
+}
+.audiolinter-meta-box .audiolinter-dropzone:has(.audiolinter-dropzone__input:disabled) {
+  opacity: 0.55;
+}
+.audiolinter-meta-box .description {
+  font-size: 11px;
+  color: var(--al-ink-soft);
+  font-style: normal;
+  margin-top: 5px;
+}
+
+.audiolinter-meta-box .audiolinter-meta-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* Buttons — scoped, never affects global wp-admin buttons. Full-width stacked
+   so they never overflow the narrow sidebar. */
+.audiolinter-meta-box .audiolinter-meta-actions .button {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  border-radius: var(--al-radius-sm);
+  border: 1px solid var(--al-line);
+  background: var(--al-surface);
+  color: var(--al-ink);
+  box-shadow: none;
+  padding: 6px 12px;
+  height: auto;
+  line-height: 1.5;
+  white-space: normal;
+  transition: transform 120ms var(--al-ease), background-color 160ms var(--al-ease),
+    border-color 160ms var(--al-ease), box-shadow 160ms var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-meta-actions .button:hover {
+  background: var(--al-surface-strong);
+  border-color: var(--al-accent);
+  color: var(--al-accent-deep);
+  transform: translateY(-1px);
+}
+.audiolinter-meta-box .audiolinter-meta-actions .button.button-primary {
+  background: var(--al-accent);
+  border-color: var(--al-accent-deep);
+  color: #fff8f0;
+  box-shadow: var(--al-shadow-sm);
+}
+.audiolinter-meta-box .audiolinter-meta-actions .button.button-primary:hover {
+  background: var(--al-accent-deep);
+  color: #fff;
+}
+.audiolinter-meta-box .audiolinter-meta-actions .button:disabled,
+.audiolinter-meta-box .audiolinter-meta-actions .button[disabled] {
+  opacity: 0.55;
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* Usage — slim single-column rows. Account/quota is contextual, not post
+   metadata, so it stays compact here; the full plan/usage detail lives on the
+   AudioLinter admin dashboard. Narrow sidebar => never use multi-column. */
+.audiolinter-meta-box .audiolinter-meta-usage-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+.audiolinter-meta-box .audiolinter-stat-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 8px;
+  background: var(--al-surface);
+  border: 1px solid var(--al-line);
+  border-radius: var(--al-radius-sm);
+  padding: 7px 11px;
+  box-shadow: none;
+}
+.audiolinter-meta-box .audiolinter-stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--al-ink-soft);
+}
+.audiolinter-meta-box .audiolinter-stat-value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--al-ink);
+  text-align: right;
+  white-space: nowrap;
+}
+.audiolinter-meta-box .audiolinter-stat-meta {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--al-ink-soft);
+}
+/* Verbose "Resets at …" line is redundant in the editor; show it on the
+   dashboard instead. */
+.audiolinter-meta-box .audiolinter-stat-detail {
+  display: none;
+}
+
+/* Secondary info collapsed behind a disclosure (declutter) */
+.audiolinter-meta-box .audiolinter-meta-details {
+  margin: 0;
+  border: 1px solid var(--al-line);
+  border-radius: var(--al-radius-sm);
+  background: var(--al-surface);
+  overflow: hidden;
+}
+.audiolinter-meta-box .audiolinter-meta-details > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--al-ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.audiolinter-meta-box .audiolinter-meta-details > summary::-webkit-details-marker {
+  display: none;
+}
+.audiolinter-meta-box .audiolinter-meta-details > summary::before {
+  content: "\f348"; /* dashicons-info-outline */
+  font-family: dashicons;
+  font-size: 16px;
+  color: var(--al-accent);
+}
+.audiolinter-meta-box .audiolinter-meta-details[open] > summary {
+  border-bottom: 1px solid var(--al-line);
+}
+.audiolinter-meta-box .audiolinter-notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.audiolinter-meta-box .audiolinter-inline-notice {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--al-line);
+  border-radius: 0;
+  padding: 7px 10px;
+  color: var(--al-ink-soft);
+  font-size: 11px;
+}
+.audiolinter-meta-box .audiolinter-inline-notice:first-child {
+  border-top: none;
+}
+.audiolinter-meta-box .audiolinter-inline-notice strong {
+  color: var(--al-ink);
+}
+
+/* Result / feedback surface */
+.audiolinter-meta-box .audiolinter-feedback:empty {
+  display: none;
+}
+.audiolinter-meta-box .audiolinter-feedback {
+  margin-top: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  border-radius: var(--al-radius-sm);
+  border: 1px solid var(--al-line);
+  border-left-width: 4px;
+  background: var(--al-surface);
+  color: var(--al-ink);
+  box-shadow: var(--al-shadow-sm);
+  animation: audiolinter-feedback-in 220ms var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-feedback.state-green {
+  border-left-color: var(--al-success);
+  background: var(--al-success-soft);
+}
+.audiolinter-meta-box .audiolinter-feedback.state-orange {
+  border-left-color: var(--al-warning);
+  background: var(--al-warning-soft);
+}
+.audiolinter-meta-box .audiolinter-feedback.state-red {
+  border-left-color: var(--al-danger);
+  background: var(--al-danger-soft);
+}
+.audiolinter-meta-box .audiolinter-feedback strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+}
+.audiolinter-meta-box .audiolinter-support-link {
+  color: var(--al-accent-deep);
+  font-weight: 600;
+}
+
+@keyframes audiolinter-feedback-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ----- U1: live progress (continuous brand bar + phase label) ------------- */
+.audiolinter-meta-box .audiolinter-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.audiolinter-meta-box .audiolinter-progress__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--al-accent-deep);
+}
+.audiolinter-meta-box .audiolinter-progress__label {
+  overflow-wrap: anywhere;
+}
+.audiolinter-meta-box .audiolinter-progress__spinner {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--al-accent-soft);
+  border-top-color: var(--al-accent);
+  border-radius: 50%;
+  animation: audiolinter-spin 720ms linear infinite;
+}
+.audiolinter-meta-box .audiolinter-progress__track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--al-accent-soft);
+  overflow: hidden;
+}
+.audiolinter-meta-box .audiolinter-progress__bar {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--al-accent-deep) 0%, var(--al-accent) 100%);
+  transition: width 320ms var(--al-ease);
+}
+
+/* ----- U1: structured result card (status pill + 2x2 metric chips) -------- */
+.audiolinter-meta-box .audiolinter-result {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.audiolinter-meta-box .audiolinter-result__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.audiolinter-meta-box .audiolinter-result__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.audiolinter-meta-box .audiolinter-result__pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.audiolinter-meta-box .audiolinter-feedback.state-green .audiolinter-result__pill {
+  color: var(--al-success);
+  background: var(--al-success-soft);
+}
+.audiolinter-meta-box .audiolinter-feedback.state-orange .audiolinter-result__pill {
+  color: var(--al-warning);
+  background: var(--al-warning-soft);
+}
+.audiolinter-meta-box .audiolinter-feedback.state-red .audiolinter-result__pill {
+  color: var(--al-danger);
+  background: var(--al-danger-soft);
+}
+.audiolinter-meta-box .audiolinter-result__caption {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--al-ink-soft);
+  white-space: nowrap;
+}
+.audiolinter-meta-box .audiolinter-result__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.audiolinter-meta-box .audiolinter-result__chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border-radius: var(--al-radius-sm);
+  border: 1px solid var(--al-line);
+  background: var(--al-surface-strong);
+}
+.audiolinter-meta-box .audiolinter-result__chip.is-bad {
+  border-color: var(--al-danger);
+  background: var(--al-danger-soft);
+}
+.audiolinter-meta-box .audiolinter-result__chip-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--al-ink-soft);
+}
+.audiolinter-meta-box .audiolinter-result__chip-value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--al-ink);
+}
+.audiolinter-meta-box .audiolinter-result__chip.is-bad .audiolinter-result__chip-value {
+  color: var(--al-danger);
+}
+.audiolinter-meta-box .audiolinter-result__rec {
+  margin: 0;
+  font-size: 12px;
+  color: var(--al-ink);
+}
+.audiolinter-meta-box .audiolinter-result__file {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--al-ink-soft);
+  overflow: hidden;
+}
+.audiolinter-meta-box .audiolinter-result__file span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audiolinter-meta-box .audiolinter-result__file .dashicons {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  color: var(--al-accent);
+}
+
+/* The Gutenberg sidebar is ~280px wide; grid/flex children default to
+   min-width:auto, so long metric values or filenames push the result card
+   past the panel edge once an analysis renders. Contain everything. */
+.audiolinter-meta-box,
+.audiolinter-meta-box .audiolinter-feedback,
+.audiolinter-meta-box .audiolinter-result {
+  min-width: 0;
+  max-width: 100%;
+}
+.audiolinter-meta-box .audiolinter-result__grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.audiolinter-meta-box .audiolinter-result__chip {
+  min-width: 0;
+}
+.audiolinter-meta-box .audiolinter-result__chip-value,
+.audiolinter-meta-box .audiolinter-result__rec,
+.audiolinter-meta-box .audiolinter-result__meta,
+.audiolinter-meta-box .audiolinter-result__note,
+.audiolinter-meta-box .audiolinter-upsell {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* ----- Inline fix / download action area inside the result card ----- */
+.audiolinter-meta-box .audiolinter-result__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+.audiolinter-meta-box .audiolinter-action-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  border-radius: var(--al-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 9px 12px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.18s var(--al-ease), filter 0.18s var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-action-btn .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  flex: 0 0 auto;
+}
+.audiolinter-meta-box .audiolinter-action-btn:focus-visible {
+  outline: 2px solid var(--al-accent-deep);
+  outline-offset: 2px;
+}
+.audiolinter-meta-box .audiolinter-action-btn:disabled,
+.audiolinter-meta-box .audiolinter-action-btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+.audiolinter-meta-box .audiolinter-action-btn--fix {
+  background: var(--al-accent);
+  color: #fff;
+  box-shadow: var(--al-shadow-sm);
+}
+.audiolinter-meta-box .audiolinter-action-btn--fix:not(:disabled):hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.audiolinter-meta-box .audiolinter-action-btn--download {
+  background: var(--al-success);
+  color: #fff;
+  box-shadow: var(--al-shadow-sm);
+}
+.audiolinter-meta-box .audiolinter-action-btn--download:not(:disabled):hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.audiolinter-meta-box .audiolinter-action-btn--insert {
+  background: transparent;
+  border-color: var(--al-line);
+  color: var(--al-ink);
+}
+.audiolinter-meta-box .audiolinter-action-btn--insert:not(:disabled):hover {
+  border-color: var(--al-accent);
+}
+.audiolinter-meta-box .audiolinter-result__meta {
+  font-size: 11px;
+  color: var(--al-ink-soft);
+  text-align: center;
+}
+.audiolinter-meta-box .audiolinter-result__meta a {
+  color: var(--al-accent-deep);
+}
+.audiolinter-meta-box .audiolinter-result__note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--al-ink-soft);
+}
+.audiolinter-meta-box .audiolinter-result__note .dashicons {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  margin-top: 1px;
+  opacity: 0.75;
+}
+.audiolinter-meta-box .audiolinter-result__note--error {
+  color: var(--al-danger);
+}
+.audiolinter-meta-box .audiolinter-result__note--error .dashicons {
+  opacity: 1;
+}
+
+/* ----- Free-plan upsell block (replaces the fix button) ----- */
+.audiolinter-meta-box .audiolinter-upsell {
+  border: 1px solid color-mix(in srgb, var(--al-accent) 35%, var(--al-line));
+  border-radius: var(--al-radius-md);
+  background: var(--al-accent-soft);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+.audiolinter-meta-box .audiolinter-upsell__lead {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--al-accent-deep);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.audiolinter-meta-box .audiolinter-upsell__lead .dashicons {
+  width: 15px;
+  height: 15px;
+  font-size: 15px;
+}
+.audiolinter-meta-box .audiolinter-upsell__sub {
+  margin: 0;
+  font-size: 11px;
+  color: var(--al-ink-soft);
+}
+
+/* ----- Usage as centered, colour-coded stat chips (plan / analyses / fixes) ----- */
+.audiolinter-meta-box .audiolinter-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+.audiolinter-meta-box .audiolinter-stat {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 3px 9px;
+  border: 1px solid var(--al-line);
+  background: var(--al-surface);
+  cursor: default;
+}
+.audiolinter-meta-box .audiolinter-stat__n {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.audiolinter-meta-box .audiolinter-stat__u {
+  font-weight: 600;
+  color: var(--al-ink-soft);
+  font-size: 10.5px;
+}
+.audiolinter-meta-box .audiolinter-stat .dashicons {
+  width: 13px;
+  height: 13px;
+  font-size: 13px;
+  opacity: 0.7;
+  align-self: center;
+}
+.audiolinter-meta-box .audiolinter-stat:focus-visible {
+  outline: 2px solid var(--al-accent);
+  outline-offset: 2px;
+}
+.audiolinter-meta-box .audiolinter-stat.is-plan {
+  background: var(--al-accent-soft);
+  border-color: color-mix(in srgb, var(--al-accent) 28%, transparent);
+  color: var(--al-accent-deep);
+  font-weight: 700;
+}
+.audiolinter-meta-box .audiolinter-stat.is-ok {
+  background: var(--al-success-soft);
+  border-color: color-mix(in srgb, var(--al-success) 30%, transparent);
+}
+.audiolinter-meta-box .audiolinter-stat.is-ok .audiolinter-stat__n {
+  color: var(--al-success);
+}
+.audiolinter-meta-box .audiolinter-stat.is-warn {
+  background: var(--al-warning-soft);
+  border-color: color-mix(in srgb, var(--al-warning) 32%, transparent);
+}
+.audiolinter-meta-box .audiolinter-stat.is-warn .audiolinter-stat__n {
+  color: var(--al-warning);
+}
+.audiolinter-meta-box .audiolinter-stat.is-bad {
+  background: var(--al-danger-soft);
+  border-color: color-mix(in srgb, var(--al-danger) 32%, transparent);
+}
+.audiolinter-meta-box .audiolinter-stat.is-bad .audiolinter-stat__n {
+  color: var(--al-danger);
+}
+.audiolinter-meta-box .audiolinter-stat.is-locked {
+  color: var(--al-ink-soft);
+}
+/* Themed tooltip: "x von y heute übrig" */
+.audiolinter-meta-box .audiolinter-stat[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(3px);
+  width: max-content;
+  max-width: 170px;
+  text-align: center;
+  background: var(--al-ink);
+  color: var(--al-surface);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 5px 8px;
+  border-radius: 7px;
+  box-shadow: var(--al-shadow-sm);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 9;
+  transition: opacity 0.15s var(--al-ease), transform 0.15s var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-stat[data-tip]::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%) translateY(3px);
+  border: 5px solid transparent;
+  border-top-color: var(--al-ink);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 9;
+  transition: opacity 0.15s var(--al-ease), transform 0.15s var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-stat[data-tip]:hover::after,
+.audiolinter-meta-box .audiolinter-stat[data-tip]:focus-visible::after,
+.audiolinter-meta-box .audiolinter-stat[data-tip]:hover::before,
+.audiolinter-meta-box .audiolinter-stat[data-tip]:focus-visible::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-meta-box .audiolinter-action-btn,
+  .audiolinter-meta-box .audiolinter-stat[data-tip]::after,
+  .audiolinter-meta-box .audiolinter-stat[data-tip]::before {
+    transition: none;
+  }
+}
+
+/* Spinner restyled to brand accent */
+.audiolinter-meta-box .audiolinter-spinner {
+  margin: 12px auto 0;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--al-accent-soft);
+  border-top-color: var(--al-accent);
+  border-radius: 50%;
+  animation: audiolinter-spin 720ms linear infinite;
+}
+.audiolinter-meta-box .audiolinter-spinner.is-hidden {
+  display: none;
+}
+@keyframes audiolinter-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-meta-box .audiolinter-feedback {
+    animation: none;
+  }
+  .audiolinter-meta-box .audiolinter-meta-actions .button:hover {
+    transform: none;
+  }
+  .audiolinter-meta-box .audiolinter-spinner,
+  .audiolinter-meta-box .audiolinter-progress__spinner {
+    animation-duration: 1600ms;
+  }
+  .audiolinter-meta-box .audiolinter-progress__bar {
+    transition: none;
+  }
+}
+
+/* Editor quota shown as two compact chips: plan (accent) + analyses (neutral) */
+.audiolinter-meta-box .audiolinter-usage-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.audiolinter-meta-box .audiolinter-usage-plan,
+.audiolinter-meta-box .audiolinter-usage-analyses {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid var(--al-line);
+}
+.audiolinter-meta-box .audiolinter-usage-plan {
+  color: var(--al-accent-deep);
+  background: var(--al-accent-soft);
+  border-color: transparent;
+}
+.audiolinter-meta-box .audiolinter-usage-plan::before {
+  content: "\f529"; /* dashicons-star-filled */
+  font-family: dashicons;
+  font-size: 13px;
+  line-height: 1;
+}
+.audiolinter-meta-box .audiolinter-usage-analyses {
+  color: var(--al-ink);
+  background: var(--al-surface);
+}
+.audiolinter-meta-box .audiolinter-usage-analyses::before {
+  content: "\f15e"; /* dashicons-chart-bar */
+  font-family: dashicons;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--al-ink-soft);
+}
+/* Chips don't need the textual separator */
+.audiolinter-meta-box .audiolinter-usage-sep {
+  display: none;
+}
+
+/* =========================================================================
+   Interaction states (P3): consistent, designed focus-visible / hover /
+   active across every interactive control. Scoped to AudioLinter roots so
+   nothing leaks into wp-admin chrome. Keyboard focus uses a 2px accent ring
+   with offset; pressed state nudges down 1px (motion guarded below).
+   ========================================================================= */
+
+/* Brand keyboard-focus ring — admin pages + dialogs (literal warm hex). */
+.audiolinter-admin-shell .button:focus-visible,
+.audiolinter-admin-shell .audiolinter-tab-btn:focus-visible,
+.audiolinter-admin-shell .audiolinter-insights-btn:focus-visible,
+.audiolinter-admin-shell .audiolinter-close-btn:focus-visible,
+.audiolinter-admin-shell .audiolinter-insights-toggle:focus-visible,
+.audiolinter-admin-shell .audiolinter-dropzone__browse:focus-visible,
+.audiolinter-support-dialog__close:focus-visible {
+  outline: 2px solid #b94f22;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Brand keyboard-focus ring — editor metabox (token scope). */
+.audiolinter-meta-box .button:focus-visible,
+.audiolinter-meta-box .audiolinter-tab-btn:focus-visible,
+.audiolinter-meta-box .audiolinter-insights-btn:focus-visible,
+.audiolinter-meta-box .audiolinter-close-btn:focus-visible,
+.audiolinter-meta-box .audiolinter-dropzone__browse:focus-visible {
+  outline: 2px solid var(--al-accent, #b94f22);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Choice cards + toggle: ring the whole control when its input is focused. */
+.audiolinter-choice-card:focus-within,
+.audiolinter-toggle-row:focus-within {
+  outline: 2px solid #b94f22;
+  outline-offset: 2px;
+}
+
+/* Tab buttons: hover lift + designed active(pressed). */
+.audiolinter-tab-btn:hover {
+  border-color: #b94f22;
+  background: rgba(185, 79, 34, 0.06);
+}
+.audiolinter-tab-btn:active {
+  transform: translateY(1px);
+}
+
+/* Icon/close buttons: hover surface + color, pressed nudge. */
+.audiolinter-close-btn:hover,
+.audiolinter-support-dialog__close:hover {
+  color: #853313;
+  background: rgba(185, 79, 34, 0.1);
+  border-radius: 8px;
+}
+.audiolinter-close-btn:active,
+.audiolinter-support-dialog__close:active {
+  transform: translateY(1px);
+}
+
+/* Buttons: pressed nudge (both scopes). */
+.audiolinter-admin-shell .button:active,
+.audiolinter-meta-box .button:active,
+.audiolinter-insights-toggle:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-tab-btn:active,
+  .audiolinter-close-btn:active,
+  .audiolinter-support-dialog__close:active,
+  .audiolinter-admin-shell .button:active,
+  .audiolinter-meta-box .button:active,
+  .audiolinter-insights-toggle:active {
+    transform: none;
+  }
+}
