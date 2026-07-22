@@ -17,6 +17,16 @@ class DataManager
     private const TARGET_LUFS_MAX = -15.5;
     private const TARGET_PEAK_MAX = -1.0;
 
+    // Loudness Range (LRA, in LU) is informational only — it does not affect
+    // the green/red QC status, since the cloud fix does not correct it and
+    // flipping existing "Passed" posts to "Failed" on a metric users cannot
+    // yet act on would be surprising. Thresholds follow industry guidance for
+    // spoken word (TC Electronic's Thomas Lund: "not much higher than 8 LU"
+    // for podcasts) cross-checked against Podnews editor James Cridland's
+    // practical numbers (well-balanced shows ~5.5-7.5 LU, badly-mixed 12+).
+    private const LRA_GOOD_MAX = 7.5;
+    private const LRA_HIGH_MIN = 12.0;
+
     /**
      * Liefert das im Plugin kommunizierte Upload-Hardlimit in Bytes.
      */
@@ -73,7 +83,30 @@ class DataManager
             'target_lufs_min' => self::TARGET_LUFS_MIN,
             'target_lufs_max' => self::TARGET_LUFS_MAX,
             'target_peak_max' => self::TARGET_PEAK_MAX,
+            'target_lra_good_max' => self::LRA_GOOD_MAX,
+            'target_lra_high_min' => self::LRA_HIGH_MIN,
         );
+    }
+
+    /**
+     * Klassifiziert einen LRA-Wert (Loudness Range, in LU) informativ.
+     * Beeinflusst NICHT den Gesamtstatus (grün/rot) eines Analyseergebnisses.
+     */
+    public function getLraTier(?float $lra): string
+    {
+        if ($lra === null || !is_finite($lra)) {
+            return '';
+        }
+
+        if ($lra > self::LRA_HIGH_MIN) {
+            return 'high';
+        }
+
+        if ($lra > self::LRA_GOOD_MAX) {
+            return 'warning';
+        }
+
+        return 'good';
     }
 
     /**
@@ -112,12 +145,16 @@ class DataManager
         $duration = isset($meta['duration_seconds']) && is_numeric($meta['duration_seconds'])
             ? (float) $meta['duration_seconds']
             : null;
+        $lra = isset($meta['lra']) && is_numeric($meta['lra']) && is_finite((float) $meta['lra'])
+            ? (float) $meta['lra']
+            : null;
 
         $normalized = $meta;
         $normalized['lufs'] = $lufs;
         $normalized['peak'] = $peakDbfs;
         $normalized['peak_dbfs'] = $peakDbfs;
         $normalized['dead_air_incidents'] = $deadAir;
+        $normalized['lra'] = $lra;
         $normalized['status'] = $this->evaluateQcResultStatus(
             array(
                 'lufs' => $lufs,
@@ -225,6 +262,9 @@ class DataManager
         $deadAir = isset($metrics['dead_air_incidents']) && is_numeric($metrics['dead_air_incidents'])
             ? (int) $metrics['dead_air_incidents']
             : 0;
+        $lra = isset($metrics['lra']) && is_numeric($metrics['lra'])
+            ? (float) $metrics['lra']
+            : null;
 
         if ($lufs === null || $peakDbfs === null) {
             return array(__('The analysis result is incomplete.', 'audiolinter'));
@@ -242,6 +282,13 @@ class DataManager
 
         if ($deadAir > 0) {
             $hints[] = __('Silent sections were detected and may sound like playback interruptions.', 'audiolinter');
+        }
+
+        if ($this->getLraTier($lra) === 'high') {
+            $hints[] = __(
+                'Loudness range is wide — some parts may sound much louder than others.',
+                'audiolinter'
+            );
         }
 
         return $hints;

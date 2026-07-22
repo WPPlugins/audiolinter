@@ -140,6 +140,9 @@ let lastModalRenderSig = null;
       lufs: evaluation.lufs,
       peak: evaluation.peakDbfs,
       deadAir: evaluation.deadAir,
+      lra: evaluation.lra,
+      hasLra: evaluation.hasLra,
+      lraTier: evaluation.lraTier,
       targets: evaluation.targets,
     };
   }
@@ -1059,11 +1062,16 @@ let lastModalRenderSig = null;
       );
       const peakBad = audioState.peak > audioState.targets.targetPeakMax;
       const deadBad = audioState.deadAir > 0;
-      const insightsChip = (label, value, isBad) =>
-        '<div class="audiolinter-insights-chip' + (isBad ? ' is-bad' : '') + '">' +
-        '<span class="audiolinter-insights-chip__label">' + label + '</span>' +
-        '<span class="audiolinter-insights-chip__value">' + value + '</span>' +
-        '</div>';
+      // severity: '' (neutral) | 'warning' (amber) | 'bad' (red). Booleans
+      // from the existing call sites still map true -> 'bad'.
+      const insightsChip = (label, value, severity) => {
+        const severityClass = severity === true ? 'bad' : (severity || '');
+        return '<div class="audiolinter-insights-chip' + (severityClass ? ' is-' + severityClass : '') + '">' +
+          '<span class="audiolinter-insights-chip__label">' + label + '</span>' +
+          '<span class="audiolinter-insights-chip__value">' + value + '</span>' +
+          '</div>';
+      };
+      const lraSeverity = audioState.lraTier === 'high' ? 'bad' : (audioState.lraTier === 'warning' ? 'warning' : '');
       html +=
         '<div class="audiolinter-insights-summary state-' +
         (audioState.isGreen ? 'green' : 'red') +
@@ -1076,6 +1084,9 @@ let lastModalRenderSig = null;
         insightsChip('True Peak', audioState.peak.toFixed(1) + ' dBTP', peakBad) +
         insightsChip('Duration', formatDuration(Number(currentInsights.duration_seconds)), false) +
         insightsChip('Dead-air', String(audioState.deadAir), deadBad) +
+        (audioState.hasLra
+          ? insightsChip('Loudness Range', audioState.lra.toFixed(1) + ' LU', lraSeverity)
+          : '') +
         '</div>' +
         (currentInsights.source_filename
           ? '<div class="audiolinter-insights-filename" title="' +

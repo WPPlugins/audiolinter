@@ -292,11 +292,15 @@
   // ----- U1: structured result card (status pill + 2x2 metric chips + line) --
   const evaluateMetrics = window.AudioLinterEvaluateAnalysisMetrics;
 
-  const buildMetricChip = (label, value, isBad) =>
-    `<div class="audiolinter-result__chip${isBad ? " is-bad" : ""}">` +
-    `<span class="audiolinter-result__chip-label">${escapeHtml(label)}</span>` +
-    `<span class="audiolinter-result__chip-value">${escapeHtml(value)}</span>` +
-    "</div>";
+  // severity: "" (neutral) | "warning" (amber) | "bad" (red). Accepts a plain
+  // boolean too (legacy call sites) so `true` maps to "bad".
+  const buildMetricChip = (label, value, severity) => {
+    const severityClass = severity === true ? "bad" : severity;
+    return `<div class="audiolinter-result__chip${severityClass ? ` is-${severityClass}` : ""}">` +
+      `<span class="audiolinter-result__chip-label">${escapeHtml(label)}</span>` +
+      `<span class="audiolinter-result__chip-value">${escapeHtml(value)}</span>` +
+      "</div>";
+  };
 
   // Renders the finished/previous analysis as a compact card. Caches on the
   // resolved data so the 5s background refresh never re-paints identical state.
@@ -318,6 +322,7 @@
     const peakBad = evaluation.peakDbfs > evaluation.targets.targetPeakMax;
     const deadAirBad = evaluation.deadAir > 0;
     const lufsBad = !evaluation.isWithinTargetRange;
+    const lraSeverity = evaluation.lraTier === "high" ? "bad" : (evaluation.lraTier === "warning" ? "warning" : "");
 
     lastRenderedMetrics = metrics;
     const actionsHtml = buildResultActionsHtml(evaluation);
@@ -331,6 +336,7 @@
       evaluation.peakDbfs.toFixed(2),
       Math.round(evaluation.durationSeconds),
       evaluation.deadAir,
+      evaluation.hasLra ? evaluation.lra.toFixed(1) : "NA",
       evaluation.recommendation,
       actionsHtml,
     ].join("|");
@@ -343,7 +349,10 @@
       buildMetricChip("LUFS", evaluation.lufs.toFixed(1), lufsBad) +
       buildMetricChip("True Peak", `${evaluation.peakDbfs.toFixed(1)} dBTP`, peakBad) +
       buildMetricChip("Duration", formatDuration(evaluation.durationSeconds), false) +
-      buildMetricChip("Dead-air", String(evaluation.deadAir), deadAirBad);
+      buildMetricChip("Dead-air", String(evaluation.deadAir), deadAirBad) +
+      (evaluation.hasLra
+        ? buildMetricChip("Loudness Range", `${evaluation.lra.toFixed(1)} LU`, lraSeverity)
+        : "");
 
     feedbackEl.className = `audiolinter-feedback state-${state}`;
     feedbackEl.innerHTML =

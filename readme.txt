@@ -4,7 +4,7 @@ Tags: audio, podcast, loudness, quality-control, media
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.27
+Stable tag: 1.0.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,10 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.28 =
+
+* New: Loudness Range (LRA) is now shown alongside LUFS, True Peak, and Dead Air in the editor panel, the dashboard, and the post list — informational only, it does not change the pass/fail status.
 
 = 1.0.27 =
 

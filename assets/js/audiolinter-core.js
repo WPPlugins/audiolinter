@@ -5,6 +5,10 @@
   const TARGET_LUFS_MIN = Number(analysisTargets.target_lufs_min ?? -16.5);
   const TARGET_LUFS_MAX = Number(analysisTargets.target_lufs_max ?? -15.5);
   const TARGET_PEAK_MAX = Number(analysisTargets.target_peak_max ?? -1.0);
+  // LRA (Loudness Range) is informational only — see class-audiolinter-data-manager.php
+  // for the rationale behind these thresholds.
+  const TARGET_LRA_GOOD_MAX = Number(analysisTargets.target_lra_good_max ?? 7.5);
+  const TARGET_LRA_HIGH_MIN = Number(analysisTargets.target_lra_high_min ?? 12.0);
 
   // With plain permalinks rest_url() is "/?rest_route=/", so a route that
   // carries its own query string ("task-status?task_id=x") must join with
@@ -89,11 +93,28 @@
     return Number.NEGATIVE_INFINITY;
   }
 
+  // Tri-state, informational-only classification (does not affect `status`).
+  function classifyLra(lra) {
+    if (!Number.isFinite(lra)) {
+      return '';
+    }
+    if (lra > TARGET_LRA_HIGH_MIN) {
+      return 'high';
+    }
+    if (lra > TARGET_LRA_GOOD_MAX) {
+      return 'warning';
+    }
+    return 'good';
+  }
+
   function evaluateAnalysisMetrics(metrics = {}) {
     const lufs = Number(metrics?.lufs);
     const peakDbfs = resolvePeakDbfs(metrics);
     const deadAir = Number(metrics?.dead_air_incidents ?? 0);
     const durationSeconds = Number(metrics?.duration_seconds ?? 0);
+    const lra = Number(metrics?.lra);
+    const hasLra = Number.isFinite(lra);
+    const lraTier = classifyLra(lra);
     const hasMetrics = Number.isFinite(lufs) && Number.isFinite(peakDbfs);
     const isWithinTargetRange = hasMetrics
       && lufs >= TARGET_LUFS_MIN
@@ -138,6 +159,9 @@
       peakDbfs,
       deadAir,
       durationSeconds,
+      lra,
+      hasLra,
+      lraTier,
       isWithinTargetRange,
       isLoudnessCompliant,
       recommendation,
@@ -146,6 +170,8 @@
         targetLufsMin: TARGET_LUFS_MIN,
         targetLufsMax: TARGET_LUFS_MAX,
         targetPeakMax: TARGET_PEAK_MAX,
+        targetLraGoodMax: TARGET_LRA_GOOD_MAX,
+        targetLraHighMin: TARGET_LRA_HIGH_MIN,
       },
     };
   }
@@ -173,6 +199,10 @@
       issues.push('Silent sections were detected and may sound like playback interruptions.');
     }
 
+    if (evaluation.lraTier === 'high') {
+      issues.push('Loudness range is wide — some parts may sound much louder than others.');
+    }
+
     return issues;
   }
 
@@ -183,9 +213,14 @@
       ? `${evaluation.deadAir} Dead Air segments were detected.`
       : 'No Dead Air segments detected.';
     const issues = describeAnalysisIssues(metrics);
+    // statusSummary only consumes issues[0] when status is red (it substitutes
+    // a fixed sentence for green) — remainingIssues must reflect that, or an
+    // issue that doesn't affect status (e.g. a high LRA on an otherwise green
+    // file) would be silently dropped instead of listed.
     const statusSummary = evaluation.status === 'green'
       ? 'This file is within the recommended loudness and peak range.'
       : (issues[0] || 'This file still needs attention before publication.');
+    const remainingIssues = evaluation.status === 'green' ? issues : issues.slice(1);
 
     return {
       state: evaluation.status,
@@ -197,6 +232,7 @@
         peak_dbfs: evaluation.peakDbfs,
         duration_seconds: evaluation.durationSeconds,
         dead_air_incidents: evaluation.deadAir,
+        lra: evaluation.lra,
       },
       message: [
         `<strong>${heading} (${evaluation.status.toUpperCase()})</strong>`,
@@ -205,9 +241,10 @@
         `Peak: ${evaluation.peakDbfs.toFixed(2)} dBFS`,
         `Duration: ${evaluation.durationSeconds.toFixed(2)} seconds`,
         deadAirText,
-        ...issues.slice(1),
+        evaluation.hasLra ? `Loudness Range: ${evaluation.lra.toFixed(1)} LU` : null,
+        ...remainingIssues,
         evaluation.recommendation,
-      ].join('<br>'),
+      ].filter(Boolean).join('<br>'),
     };
   }
 

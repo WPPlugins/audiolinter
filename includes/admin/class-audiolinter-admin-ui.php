@@ -379,13 +379,14 @@ class AdminUi
                         <th><?php echo esc_html__('LUFS', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('Peak', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('Dead Air', 'audiolinter'); ?></th>
+                        <th><?php echo esc_html__('Loudness Range', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('Action', 'audiolinter'); ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (!$query->have_posts()) : ?>
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <div class="audiolinter-empty-state">
                                     <span
                                         class="audiolinter-empty-state__icon dashicons dashicons-format-audio"
@@ -440,6 +441,7 @@ class AdminUi
                             $lufsHtml = '&#8212;';
                             $peakHtml = 'N/A';
                             $deadairHtml = '0';
+                            $lraHtml = '&#8212;';
                             $cellStatus = 'done';
 
                             if (
@@ -529,6 +531,26 @@ class AdminUi
                                 )
                                     . esc_html((string) $deadAirVal)
                                     . '</span>';
+
+                                $lraVal = isset($qcData['lra']) && is_numeric($qcData['lra'])
+                                    ? (float) $qcData['lra']
+                                    : null;
+
+                                if ($lraVal !== null) {
+                                    $lraTooltip = $this->dataManager->getLraTier($lraVal) === 'high'
+                                        ? __(
+                                            'Loudness range is wide — some parts may sound much louder than others.',
+                                            'audiolinter'
+                                        )
+                                        : __('Loudness range is informational and does not affect pass/fail status.', 'audiolinter');
+
+                                    $lraHtml = sprintf(
+                                        $tooltipSpanPrefix,
+                                        esc_attr($lraTooltip)
+                                    )
+                                        . esc_html(number_format($lraVal, 1))
+                                        . ' LU</span>';
+                                }
                             }
 
                             $pendingTask = (
@@ -568,6 +590,9 @@ class AdminUi
                                 </td>
                                 <td class="column-audiolinter_deadair">
                                     <?php echo wp_kses($deadairHtml, $this->allowedAdminFragmentTags()); ?>
+                                </td>
+                                <td class="column-audiolinter_lra">
+                                    <?php echo wp_kses($lraHtml, $this->allowedAdminFragmentTags()); ?>
                                 </td>
                                 <td>
                                     <a
@@ -1690,6 +1715,7 @@ class AdminUi
 
             $dead_air = isset($qcData['dead_air_incidents']) ? (int) $qcData['dead_air_incidents'] : 0;
             $duration = isset($qcData['duration_seconds']) ? (float) $qcData['duration_seconds'] : null;
+            $lra = isset($qcData['lra']) && is_numeric($qcData['lra']) ? (float) $qcData['lra'] : null;
             $recommendation = $this->dataManager->getQcRecommendation($qcData);
 
             // Server-render the same result card the JS produces (status pill +
@@ -1721,16 +1747,24 @@ class AdminUi
                 ? __('Within range', 'audiolinter')
                 : __('Needs attention', 'audiolinter');
 
-            $renderChip = static function (string $label, string $value, bool $isBad): string {
-                return '<div class="audiolinter-result__chip' . ($isBad ? ' is-bad' : '') . '"><span class="audiolinter-result__chip-label">' . esc_html($label) . '</span><span class="audiolinter-result__chip-value">' . esc_html($value) . '</span></div>';
+            // severity: '' (neutral) | 'warning' (amber) | 'bad' (red).
+            $renderChip = static function (string $label, string $value, string $severity = ''): string {
+                return '<div class="audiolinter-result__chip' . ($severity !== '' ? ' is-' . $severity : '') . '"><span class="audiolinter-result__chip-label">' . esc_html($label) . '</span><span class="audiolinter-result__chip-value">' . esc_html($value) . '</span></div>';
             };
+
+            $lraTier = $this->dataManager->getLraTier($lra);
+            $lraSeverity = $lraTier === 'high' ? 'bad' : ($lraTier === 'warning' ? 'warning' : '');
+            $lraChipHtml = $lra !== null
+                ? $renderChip(__('Loudness Range', 'audiolinter'), sprintf('%.1f LU', $lra), $lraSeverity)
+                : '';
 
             $initialFeedbackHtml = '<div class="audiolinter-result"><div class="audiolinter-result__head"><span class="audiolinter-result__pill">' . esc_html($pillLabel) . '</span><span class="audiolinter-result__caption">'
                 . esc_html__('Previous result', 'audiolinter') . '</span></div><div class="audiolinter-result__grid">'
-                . $renderChip(__('LUFS', 'audiolinter'), sprintf('%.1f', $lufs), $lufsBad)
-                . $renderChip(__('True Peak', 'audiolinter'), $peakLabel, $peakBad)
-                . $renderChip(__('Duration', 'audiolinter'), $durationLabel, false)
-                . $renderChip(__('Dead-air', 'audiolinter'), (string) $dead_air, $deadBad)
+                . $renderChip(__('LUFS', 'audiolinter'), sprintf('%.1f', $lufs), $lufsBad ? 'bad' : '')
+                . $renderChip(__('True Peak', 'audiolinter'), $peakLabel, $peakBad ? 'bad' : '')
+                . $renderChip(__('Duration', 'audiolinter'), $durationLabel, '')
+                . $renderChip(__('Dead-air', 'audiolinter'), (string) $dead_air, $deadBad ? 'bad' : '')
+                . $lraChipHtml
                 . '</div><p class="audiolinter-result__rec">' . esc_html($recommendation) . '</p></div>';
             $buttonLabel = __('Analyze New File', 'audiolinter');
         }
