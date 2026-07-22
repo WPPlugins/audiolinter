@@ -4,7 +4,7 @@ Tags: audio, podcast, loudness, quality-control, media
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.28
+Stable tag: 1.0.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,11 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.29 =
+
+* Critical fix: a malformed function call in the webhook-URL validation could cause a fatal error on admin pages when a webhook URL was configured. Present since 1.0.27; update immediately if you use webhooks.
+* Fixed: the dashboard's "Detailed Insights" button was incorrectly labeled "(Premium)" — the panel is available on every plan.
 
 = 1.0.28 =
 

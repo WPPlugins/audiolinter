@@ -631,7 +631,7 @@ class DataManager
             );
         }
 
-        return str_contains($host, );
+        return str_contains($host, '.');
     }
 
     /**

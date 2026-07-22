@@ -605,7 +605,7 @@ class AdminUi
                                     >
                                         <?php
                                         echo esc_html__(
-                                            'Detailed Insights (Premium)',
+                                            'Detailed Insights',
                                             'audiolinter'
                                         );
                                         ?>
