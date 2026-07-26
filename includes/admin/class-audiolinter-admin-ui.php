@@ -163,6 +163,91 @@ class AdminUi
     /**
      * Registriert die Menueeintraege im WordPress-Admin.
      */
+    /**
+     * Haengt einen "Settings"-Link an die Plugin-Zeile.
+     *
+     * Der konventionelle Weg, den jeder WordPress-Nutzer kennt — und der
+     * einzige, der ohne Umweg ueber das Menue funktioniert. Ein Redirect nach
+     * der Aktivierung waere die Alternative, bricht aber die Massen-Aktivierung
+     * mehrerer Plugins und ist deshalb ausgeschlossen.
+     *
+     * @param array<int, string> $links Die bestehenden Aktions-Links.
+     *
+     * @return array<int, string> Die erweiterten Aktions-Links.
+     */
+    public function addPluginActionLinks(array $links): array
+    {
+        $settingsLink = sprintf(
+            '<a href="%s">%s</a>',
+            esc_url(admin_url('admin.php?page=audiolinter-settings')),
+            esc_html__('Settings', 'audiolinter')
+        );
+
+        array_unshift($links, $settingsLink);
+
+        return $links;
+    }
+
+    /**
+     * Zeigt den Einrichtungs-Hinweis, solange kein API-Key hinterlegt ist.
+     *
+     * Ohne Key kann das Plugin nichts tun, und aus dem wordpress.org-Verzeichnis
+     * kommend hat der Nutzer die Website nie gesehen — es sagt ihm also niemand,
+     * dass er einen braucht. Der Hinweis verschwindet von selbst, sobald ein Key
+     * gespeichert ist, kann also nicht zur Dauerbelaestigung werden
+     * (wp.org-Richtlinie 11), und ist zusaetzlich manuell schliessbar.
+     */
+    public function renderSetupNotice(): void
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        // Self-dismissing: with a key on file there is nothing to prompt for.
+        if ($this->dataManager->getApiKey() !== '') {
+            return;
+        }
+
+        $screen = get_current_screen();
+        $screenId = $screen instanceof \WP_Screen ? $screen->id : '';
+
+        // Scoped, not site-wide: the plugins list (where activation happens)
+        // and AudioLinter's own screens. Nowhere else.
+        $isRelevantScreen = $screenId === 'plugins'
+            || strpos($screenId, 'audiolinter') !== false;
+
+        if (!$isRelevantScreen) {
+            return;
+        }
+
+        // On the settings screen the setup panel already says all of this.
+        if (strpos($screenId, 'audiolinter-settings') !== false) {
+            return;
+        }
+
+        ?>
+        <div class="notice notice-info is-dismissible">
+            <p>
+                <strong><?php echo esc_html__('AudioLinter is almost ready.', 'audiolinter'); ?></strong>
+                <?php
+                echo esc_html__(
+                    'Add a free API key to start analysing audio — it takes about two minutes.',
+                    'audiolinter'
+                );
+                ?>
+            </p>
+            <p>
+                <a
+                    class="button button-primary"
+                    href="<?php echo esc_url(admin_url('admin.php?page=audiolinter-settings')); ?>"
+                >
+                    <?php echo esc_html__('Set up AudioLinter', 'audiolinter'); ?>
+                </a>
+            </p>
+        </div>
+        <?php
+    }
+
     public function addAdminMenu(): void
     {
         add_menu_page(
@@ -870,6 +955,67 @@ class AdminUi
                     <form method="post" action="options.php" class="audiolinter-settings-form">
                         <?php settings_fields('audiolinter_settings_group'); ?>
 
+                        <?php if ($apiKey === '') : ?>
+                            <?php
+                            // First run: lead with the one thing that has to
+                            // happen, and name the free tier's limit before
+                            // signup rather than after. Everything below this
+                            // panel is configuration for people who are already
+                            // set up.
+                            ?>
+                            <div class="audiolinter-settings-panel audiolinter-setup-panel">
+                                <div class="audiolinter-settings-panel-header">
+                                    <h3><?php echo esc_html__('Get started', 'audiolinter'); ?></h3>
+                                    <p>
+                                        <?php
+                                        echo esc_html__(
+                                            'AudioLinter analyses your audio on our servers, so it needs a free API key. Two steps, about two minutes.',
+                                            'audiolinter'
+                                        );
+                                        ?>
+                                    </p>
+                                </div>
+
+                                <ol class="audiolinter-setup-steps">
+                                    <li>
+                                        <?php
+                                        echo esc_html__(
+                                            'Request a free key with your email address — it arrives by email.',
+                                            'audiolinter'
+                                        );
+                                        ?>
+                                        <p>
+                                            <a
+                                                class="button button-primary"
+                                                href="https://audiolinter.com/download#free-key"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                <?php echo esc_html__('Get a free API key', 'audiolinter'); ?>
+                                            </a>
+                                        </p>
+                                    </li>
+                                    <li>
+                                        <?php
+                                        echo esc_html__(
+                                            'Paste it below, tick the processing consent, and save.',
+                                            'audiolinter'
+                                        );
+                                        ?>
+                                    </li>
+                                </ol>
+
+                                <p class="audiolinter-setting-help">
+                                    <?php
+                                    echo esc_html__(
+                                        'The free tier covers a set number of analyses per day. Repairs are part of the Pro plan — you can upgrade later from inside WordPress, and your key stays the same.',
+                                        'audiolinter'
+                                    );
+                                    ?>
+                                </p>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="audiolinter-settings-panel">
                             <div class="audiolinter-settings-panel-header">
                                 <h3><?php echo esc_html__('License & editor behavior', 'audiolinter'); ?></h3>
@@ -895,13 +1041,17 @@ class AdminUi
                                     );
                                     ?>
                                 </p>
-                                <input
-                                    type="text"
-                                    id="audiolinter_api_key"
-                                    name="<?php echo esc_attr(AUDIOLINTER_OPTION_API_KEY); ?>"
-                                    value="<?php echo esc_attr($apiKey); ?>"
-                                    class="regular-text"
-                                />
+                                <?php
+                                // Masked by default: the API key is the only
+                                // credential a customer has, and it was rendered
+                                // as plain text — visible in screenshots, screen
+                                // shares and over-the-shoulder (SEC-14).
+                                $this->renderSecretField(
+                                    'audiolinter_api_key',
+                                    $apiKey,
+                                    AUDIOLINTER_OPTION_API_KEY
+                                );
+                                ?>
                             </div>
 
                             <div class="audiolinter-setting-field">
@@ -1057,106 +1207,6 @@ class AdminUi
                                 </div>
 
                                 <div class="audiolinter-setting-field">
-                                    <label
-                                        for="audiolinter_lemon_checkout_monthly_url"
-                                        class="audiolinter-setting-label"
-                                    >
-                                        <?php echo esc_html__('Pro monthly checkout URL', 'audiolinter'); ?>
-                                    </label>
-                                    <p class="audiolinter-setting-help">
-                                        <?php
-                                        echo esc_html__(
-                                            'Primary self-serve upgrade target used when users hit a quota wall in the plugin.',
-                                            'audiolinter'
-                                        );
-                                        ?>
-                                    </p>
-                                    <input
-                                        type="url"
-                                        id="audiolinter_lemon_checkout_monthly_url"
-                                        name="<?php echo esc_attr(AUDIOLINTER_OPTION_LEMON_CHECKOUT_MONTHLY_URL); ?>"
-                                        value="<?php echo esc_attr($lemonCheckoutMonthlyUrl); ?>"
-                                        class="regular-text"
-                                        placeholder="https://your-store.lemonsqueezy.com/checkout/buy/..."
-                                    />
-                                </div>
-
-                                <div class="audiolinter-setting-field">
-                                    <label
-                                        for="audiolinter_lemon_checkout_yearly_url"
-                                        class="audiolinter-setting-label"
-                                    >
-                                        <?php echo esc_html__('Pro yearly checkout URL', 'audiolinter'); ?>
-                                    </label>
-                                    <p class="audiolinter-setting-help">
-                                        <?php
-                                        echo esc_html__(
-                                            'Optional annual plan link used for the higher-value upsell path.',
-                                            'audiolinter'
-                                        );
-                                        ?>
-                                    </p>
-                                    <input
-                                        type="url"
-                                        id="audiolinter_lemon_checkout_yearly_url"
-                                        name="<?php echo esc_attr(AUDIOLINTER_OPTION_LEMON_CHECKOUT_YEARLY_URL); ?>"
-                                        value="<?php echo esc_attr($lemonCheckoutYearlyUrl); ?>"
-                                        class="regular-text"
-                                        placeholder="https://your-store.lemonsqueezy.com/checkout/buy/..."
-                                    />
-                                </div>
-
-                                <div class="audiolinter-setting-field">
-                                    <label
-                                        for="audiolinter_enterprise_contact_url"
-                                        class="audiolinter-setting-label"
-                                    >
-                                        <?php echo esc_html__('Enterprise contact URL', 'audiolinter'); ?>
-                                    </label>
-                                    <p class="audiolinter-setting-help">
-                                        <?php
-                                        echo esc_html__(
-                                            'Optional contact or sales page for teams that need custom limits or support.',
-                                            'audiolinter'
-                                        );
-                                        ?>
-                                    </p>
-                                    <input
-                                        type="url"
-                                        id="audiolinter_enterprise_contact_url"
-                                        name="<?php echo esc_attr(AUDIOLINTER_OPTION_ENTERPRISE_CONTACT_URL); ?>"
-                                        value="<?php echo esc_attr($enterpriseContactUrl); ?>"
-                                        class="regular-text"
-                                        placeholder="https://your-site.example.com/contact"
-                                    />
-                                </div>
-
-                                <div class="audiolinter-setting-field">
-                                    <label
-                                        for="audiolinter_lemon_checkout_url"
-                                        class="audiolinter-setting-label"
-                                    >
-                                        <?php echo esc_html__('Legacy fallback checkout URL', 'audiolinter'); ?>
-                                    </label>
-                                    <p class="audiolinter-setting-help">
-                                        <?php
-                                        echo esc_html__(
-                                            'Optional fallback if the dedicated monthly checkout URL is not configured yet.',
-                                            'audiolinter'
-                                        );
-                                        ?>
-                                    </p>
-                                    <input
-                                        type="url"
-                                        id="audiolinter_lemon_checkout_url"
-                                        name="<?php echo esc_attr(AUDIOLINTER_OPTION_LEMON_CHECKOUT_URL); ?>"
-                                        value="<?php echo esc_attr($lemonCheckoutUrl); ?>"
-                                        class="regular-text"
-                                        placeholder="https://your-store.lemonsqueezy.com/checkout/buy/..."
-                                    />
-                                </div>
-
-                                <div class="audiolinter-setting-field">
                                     <label for="audiolinter_support_url" class="audiolinter-setting-label">
                                         <?php echo esc_html__('Support / report URL', 'audiolinter'); ?>
                                     </label>
@@ -1190,13 +1240,38 @@ class AdminUi
                                         );
                                         ?>
                                     </p>
-                                    <input
-                                        type="text"
-                                        id="audiolinter_webhook_token"
-                                        value="<?php echo esc_attr($webhookToken); ?>"
-                                        class="regular-text"
-                                        readonly
-                                    />
+                                    <?php
+                                    // Same treatment as the API key: this is a
+                                    // shared secret, so it must not sit on screen
+                                    // in the clear just because it is readonly.
+                                    $this->renderSecretField(
+                                        'audiolinter_webhook_token',
+                                        $webhookToken,
+                                        null
+                                    );
+                                    ?>
+                                    <p>
+                                        <button
+                                            type="button"
+                                            class="button"
+                                            data-audiolinter-rotate-token
+                                        >
+                                            <?php echo esc_html__('Generate a new token', 'audiolinter'); ?>
+                                        </button>
+                                        <span
+                                            class="audiolinter-rotate-feedback"
+                                            role="status"
+                                            aria-live="polite"
+                                        ></span>
+                                    </p>
+                                    <p class="audiolinter-setting-help">
+                                        <?php
+                                        echo esc_html__(
+                                            'Generate a new token if this one may have been exposed — in a screenshot, a screen share or a support ticket. No backend change is needed.',
+                                            'audiolinter'
+                                        );
+                                        ?>
+                                    </p>
                                 </div>
                             </div>
                         </details>
@@ -1603,9 +1678,62 @@ class AdminUi
     }
 
     /**
+     * Rendert ein maskiertes Secret-Feld mit Sichtbarkeits-Umschalter.
+     *
+     * Secrets (API-Key, Webhook-Token) standen zuvor als `type="text"` offen im
+     * Formular und landeten damit in Screenshots, Screen-Sharings und
+     * Support-Tickets. Sie werden jetzt wie Passwoerter maskiert; der
+     * Umschalter deckt sie bei Bedarf auf (SEC-14).
+     *
+     * @param string      $fieldId    Die DOM-/Label-ID des Feldes.
+     * @param string      $value      Der anzuzeigende Secret-Wert.
+     * @param string|null $optionName Options-Name, oder null fuer Readonly-Felder,
+     *                                die nicht mitgespeichert werden.
+     */
+    private function renderSecretField(
+        string $fieldId,
+        string $value,
+        ?string $optionName
+    ): void {
+        $isEditable = $optionName !== null;
+        ?>
+        <div class="audiolinter-secret-field">
+            <input
+                type="password"
+                id="<?php echo esc_attr($fieldId); ?>"
+                <?php if ($isEditable) : ?>
+                    name="<?php echo esc_attr($optionName); ?>"
+                <?php else : ?>
+                    readonly
+                <?php endif; ?>
+                value="<?php echo esc_attr($value); ?>"
+                class="regular-text"
+                autocomplete="off"
+                spellcheck="false"
+                data-audiolinter-secret
+            />
+            <button
+                type="button"
+                class="button audiolinter-secret-toggle"
+                data-audiolinter-secret-toggle="<?php echo esc_attr($fieldId); ?>"
+                aria-controls="<?php echo esc_attr($fieldId); ?>"
+                aria-pressed="false"
+                data-label-show="<?php echo esc_attr__('Show', 'audiolinter'); ?>"
+                data-label-hide="<?php echo esc_attr__('Hide', 'audiolinter'); ?>"
+            >
+                <?php echo esc_html__('Show', 'audiolinter'); ?>
+            </button>
+        </div>
+        <?php
+    }
+
+    /**
      * Liefert die fuer JS benoetigten Analyse-Zielwerte.
      *
-     * @return array<string, float|string>
+     * upgradeOptions und analysisTargets sind verschachtelte Arrays, canUpgrade
+     * ist ein Capability-Flag, der Rest sind Strings — daher der breite Wert-Typ.
+     *
+     * @return array<string, array<string, float|string>|bool|string>
      */
     private function getCoreScriptData(): array
     {
@@ -1614,6 +1742,9 @@ class AdminUi
             'nonce' => wp_create_nonce('wp_rest'),
             'lemonCheckoutUrl' => $this->dataManager->getLemonCheckoutUrl(),
             'upgradeOptions' => $this->dataManager->getUpgradeOptions(),
+            // Only the capability that owns the licence may start a checkout;
+            // authors hitting the quota wall are told to ask an administrator.
+            'canUpgrade' => current_user_can('manage_options'),
             'supportUrl' => $this->dataManager->getSupportUrl(),
             'analysisTargets' => $this->dataManager->getAnalysisTargets(),
         );
@@ -2392,6 +2523,31 @@ class AdminUi
                 array(),
                 AUDIOLINTER_VERSION
             );
+
+            // Reveal/hide toggles for the masked API key + webhook token,
+            // plus the token rotation button.
+            wp_enqueue_script(
+                'audiolinter-settings',
+                plugin_dir_url($this->pluginFile) . 'assets/js/admin-audiolinter-settings.js',
+                array(),
+                AUDIOLINTER_VERSION,
+                true
+            );
+
+            wp_localize_script(
+                'audiolinter-settings',
+                'AudioLinterSettingsData',
+                array(
+                    'restBaseUrl' => esc_url_raw(rest_url()),
+                    'nonce' => wp_create_nonce('wp_rest'),
+                    'rotatingLabel' => __('Generating…', 'audiolinter'),
+                    'rotateFailedLabel' => __(
+                        'Could not generate a new token. Please try again.',
+                        'audiolinter'
+                    ),
+                )
+            );
+
             $registerSupportScript();
             return;
         }

@@ -6,7 +6,7 @@
  * Plugin Name: AudioLinter
  * Plugin URI: https://audiolinter.com
  * Description: Audio quality control inside the post editor.
- * Version: 1.0.29
+ * Version: 1.0.30
  * Author: AudioLinter
  * Text Domain: audiolinter
  * Domain Path: /languages
@@ -17,10 +17,6 @@
  */
 
 defined('ABSPATH') || exit;
-
-if (!defined('AUDIOLINTER_WPORG_BUILD')) {
-    define('AUDIOLINTER_WPORG_BUILD', true);
-}
 
 require_once plugin_dir_path(__FILE__) . 'includes/core/class-audiolinter-data-manager.php';
 require_once plugin_dir_path(__FILE__) . 'includes/api/class-audiolinter-api-client.php';
@@ -34,7 +30,7 @@ class_alias(\AudioLinter\Api\RestApi::class, 'AudioLinter_REST_API');
 class_alias(\AudioLinter\Services\UploadService::class, 'AudioLinter_Upload_Service');
 class_alias(\AudioLinter\Admin\AdminUi::class, 'AudioLinter_Admin_UI');
 
-const AUDIOLINTER_VERSION = '1.0.29';
+const AUDIOLINTER_VERSION = '1.0.30';
 const AUDIOLINTER_OPTION_ACTIVE_POST_TYPES = 'audiolinter_active_post_types';
 const AUDIOLINTER_OPTION_BACKEND_URL = 'audiolinter_backend_url';
 const AUDIOLINTER_OPTION_AUTO_ANALYZE = 'audiolinter_auto_analyze';
@@ -53,13 +49,6 @@ const AUDIOLINTER_META_KEY_QC_RESULT = '_audiolinter_qc_result';
 const AUDIOLINTER_META_KEY_PENDING_TASK_ID = '_audiolinter_pending_task_id';
 const AUDIOLINTER_META_KEY_PENDING_ACTION = '_audiolinter_pending_action';
 
-if (!defined('AUDIOLINTER_ENABLE_EXTERNAL_UPDATES')) {
-    define(
-        'AUDIOLINTER_ENABLE_EXTERNAL_UPDATES',
-        !defined('AUDIOLINTER_WPORG_BUILD') || AUDIOLINTER_WPORG_BUILD !== true
-    );
-}
-
 function audiolinter_bootstrap(): void
 {
     $dataManager = new \AudioLinter\Core\DataManager();
@@ -75,6 +64,17 @@ function audiolinter_bootstrap(): void
     );
     add_action('admin_init', array($adminUi, 'registerSettings'));
     add_action('admin_menu', array($adminUi, 'addAdminMenu'));
+
+    // First-run guidance. Arriving from wordpress.org, users find the plugin
+    // before they have ever seen audiolinter.com — so nothing tells them a free
+    // API key is needed. A Settings link in the plugin row is the conventional
+    // discovery path, and a dismissible notice covers the rest; no activation
+    // redirect, which would break bulk activation.
+    add_filter(
+        'plugin_action_links_' . plugin_basename(__FILE__),
+        array($adminUi, 'addPluginActionLinks')
+    );
+    add_action('admin_notices', array($adminUi, 'renderSetupNotice'));
     add_action('add_meta_boxes', array($adminUi, 'addMetaBox'));
     add_action('admin_enqueue_scripts', array($adminUi, 'enqueueAdminAssets'));
 

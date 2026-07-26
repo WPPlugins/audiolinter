@@ -14,6 +14,37 @@
   // carries its own query string ("task-status?task_id=x") must join with
   // "&" — a second "?" makes WordPress read the whole tail as the route name
   // and answer rest_no_route.
+  /**
+   * Escapes a value for safe interpolation into innerHTML.
+   *
+   * Backend `message`/`detail` strings reach innerHTML in the error, status and
+   * upsell paths. Nothing our own backend puts there is attacker-controlled
+   * today, but client code must not depend on that staying true — a future
+   * error message that quotes a filename, or a compromised backend, would turn
+   * these into live HTML in a privileged wp-admin context (AUD-C-002).
+   */
+  const KNOWN_TASK_STATES = new Set([
+    'PENDING',
+    'STARTED',
+    'PROCESSING',
+    'SUCCESS',
+    'FAILURE',
+  ]);
+
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value).replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[char]
+    );
+  }
+
   function buildRestRoute(restBaseUrl, routeWithQuery) {
     const base = String(restBaseUrl || '/wp-json/').replace(/\/?$/, '/');
     if (!base.includes('?')) {
@@ -256,21 +287,89 @@
   }
 
   class AudioLinterUpsellManager {
-    constructor({ checkoutUrl = '', upgradeOptions = {} } = {}) {
+    constructor({
+      checkoutUrl = '',
+      upgradeOptions = {},
+      restBaseUrl = '',
+      nonce = '',
+      canUpgrade = false,
+    } = {}) {
       this.checkoutUrl = String(checkoutUrl || '').trim();
       this.upgradeOptions = {
         monthlyUrl: String(upgradeOptions.monthlyUrl || this.checkoutUrl || '').trim(),
         yearlyUrl: String(upgradeOptions.yearlyUrl || '').trim(),
         enterpriseUrl: String(upgradeOptions.enterpriseUrl || '').trim(),
       };
+      // The backend mints the checkout URL on demand, so a working upgrade no
+      // longer depends on a static URL having been pasted into the settings
+      // (AUD-E-002). The stored URLs stay as an emergency fallback only.
+      this.restBaseUrl = String(restBaseUrl || '').trim();
+      this.nonce = String(nonce || '').trim();
+      this.canUpgrade = canUpgrade === true;
     }
 
     hasCheckoutUrl() {
-      return this.upgradeOptions.monthlyUrl !== '' || this.checkoutUrl !== '';
+      return (
+        this.canBuildCheckout() ||
+        this.upgradeOptions.monthlyUrl !== '' ||
+        this.checkoutUrl !== ''
+      );
+    }
+
+    canBuildCheckout() {
+      return this.canUpgrade && this.restBaseUrl !== '' && this.nonce !== '';
+    }
+
+    /**
+     * Asks the backend for a checkout URL bound to this site's account.
+     *
+     * Returns '' on any failure so callers can fall back to a stored URL rather
+     * than dead-ending the user.
+     */
+    async requestCheckoutUrl(plan) {
+      if (!this.canBuildCheckout()) {
+        return '';
+      }
+
+      try {
+        const response = await window.fetch(
+          buildRestRoute(this.restBaseUrl, 'audiolinter/v1/billing/checkout'),
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-WP-Nonce': this.nonce,
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ plan: plan || 'pro_monthly' }),
+          }
+        );
+
+        const payload = await parseJsonSafely(response);
+        if (!response.ok || !payload || payload.success !== true) {
+          return '';
+        }
+
+        return String(payload.checkout_url || '').trim();
+      } catch (error) {
+        return '';
+      }
     }
 
     getPrimaryCheckoutUrl() {
       return this.upgradeOptions.monthlyUrl || this.checkoutUrl;
+    }
+
+    /** Backend-minted URL first, stored URL only as a fallback. */
+    async resolveCheckoutUrl(plan) {
+      const mintedUrl = await this.requestCheckoutUrl(plan);
+      if (mintedUrl !== '') {
+        return mintedUrl;
+      }
+
+      return plan === 'pro_yearly'
+        ? this.upgradeOptions.yearlyUrl
+        : this.getPrimaryCheckoutUrl();
     }
 
     isQuotaExceeded(response, payload) {
@@ -290,8 +389,8 @@
         : fallbackMessage;
     }
 
-    openCheckout() {
-      return this.openUrl(this.getPrimaryCheckoutUrl());
+    async openCheckout() {
+      return this.openUrl(await this.resolveCheckoutUrl('pro_monthly'));
     }
 
     openUrl(url) {
@@ -326,8 +425,8 @@
           <div class="audiolinter-upsell-body">
             <div aria-hidden="true" class="audiolinter-upsell-icon">&#9889;</div>
             <div class="audiolinter-upsell-content">
-              <div class="audiolinter-upsell-title">${title}</div>
-              <p class="audiolinter-upsell-message">${message}</p>
+              <div class="audiolinter-upsell-title">${escapeHtml(title)}</div>
+              <p class="audiolinter-upsell-message">${escapeHtml(message)}</p>
               <div class="audiolinter-upsell-actions-container">
                 <div class="audiolinter-upsell-buttons">
                   <button type="button" class="button button-primary audiolinter-upsell-trigger-monthly">${buttonLabel}</button>
@@ -368,8 +467,9 @@
       const enterpriseLink = mountNode.querySelector('.audiolinter-upsell-fallback-link-enterprise');
 
       if (monthlyButton) {
-        monthlyButton.addEventListener('click', () => {
-          const didOpenOverlay = this.openUrl(this.getPrimaryCheckoutUrl());
+        monthlyButton.addEventListener('click', async () => {
+          const url = await this.resolveCheckoutUrl('pro_monthly');
+          const didOpenOverlay = this.openUrl(url);
           if (!didOpenOverlay && monthlyLink instanceof window.HTMLAnchorElement) {
             monthlyLink.focus();
             monthlyLink.click();
@@ -378,8 +478,9 @@
       }
 
       if (yearlyButton) {
-        yearlyButton.addEventListener('click', () => {
-          const didOpenOverlay = this.openUrl(this.upgradeOptions.yearlyUrl);
+        yearlyButton.addEventListener('click', async () => {
+          const url = await this.resolveCheckoutUrl('pro_yearly');
+          const didOpenOverlay = this.openUrl(url);
           if (!didOpenOverlay && yearlyLink instanceof window.HTMLAnchorElement) {
             yearlyLink.focus();
             yearlyLink.click();
@@ -533,6 +634,12 @@
       const notice = this.ensureProcessingNotice();
       const progressValue = this.getProgressValue(taskState);
       const normalizedTaskState = String(taskState || 'PROCESSING').toUpperCase();
+      // The state is interpolated into a class attribute below, so it is
+      // restricted to known values rather than escaped: an unexpected string
+      // from the backend can then never break out of the attribute.
+      const taskStateModifier = KNOWN_TASK_STATES.has(normalizedTaskState)
+        ? normalizedTaskState.toLowerCase()
+        : 'processing';
       const statusLabel = this.getStatusLabel(normalizedTaskState);
       const resolvedMessage = message || this.getDefaultTaskMessage(normalizedTaskState);
       const retryHtml =
@@ -544,8 +651,8 @@
         <div class="audiolinter-task-monitor">
           <div class="audiolinter-task-monitor__header">
             <span class="audiolinter-spinner" aria-hidden="true"></span>
-            <span class="audiolinter-processing-text">${resolvedMessage}</span>
-            <span class="audiolinter-task-badge audiolinter-task-badge--${String(normalizedTaskState || 'processing').toLowerCase()}">${statusLabel}</span>
+            <span class="audiolinter-processing-text">${escapeHtml(resolvedMessage)}</span>
+            <span class="audiolinter-task-badge audiolinter-task-badge--${taskStateModifier}">${escapeHtml(statusLabel)}</span>
           </div>
           <div class="audiolinter-task-progress" aria-hidden="true" style="margin-top:8px; height:8px; border-radius:999px; background:rgba(185,79,34,0.15); overflow:hidden;">
             <div class="audiolinter-task-progress__bar" style="width:${progressValue}%; height:100%; background:linear-gradient(90deg, #853313 0%, #b94f22 100%); transition:width 240ms ease;"></div>
@@ -564,7 +671,7 @@
 
     renderTaskFailure(message) {
       const notice = this.ensureProcessingNotice();
-      notice.innerHTML = `<span class="audiolinter-processing-text">${message}</span>`;
+      notice.innerHTML = `<span class="audiolinter-processing-text">${escapeHtml(message)}</span>`;
       notice.classList.add('is-active');
       notice.classList.add('is-error');
 
@@ -700,8 +807,12 @@
       yearlyUrl: coreConfig.upgradeOptions?.yearly_url || '',
       enterpriseUrl: coreConfig.upgradeOptions?.enterprise_url || '',
     },
+    restBaseUrl: coreConfig.restBaseUrl || '',
+    nonce: coreConfig.nonce || '',
+    canUpgrade: coreConfig.canUpgrade === true,
   });
 
+  window.AudioLinterEscapeHtml = escapeHtml;
   window.AudioLinterBuildRestRoute = buildRestRoute;
   window.AudioLinterParseJsonSafely = parseJsonSafely;
   window.AudioLinterFormatBytes = formatBytes;

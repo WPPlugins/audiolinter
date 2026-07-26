@@ -4,7 +4,7 @@ Tags: audio, podcast, loudness, quality-control, media
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.29
+Stable tag: 1.0.30
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,7 +48,7 @@ An AudioLinter account and valid API key are required for analysis and repair fe
 
 == Installation ==
 
-1. Upload the plugin files to the /wp-content/plugins/audiolinter directory, or install the plugin through WordPress.
+1. In WordPress, go to Plugins > Add New, search for "AudioLinter", and click Install Now.
 2. Activate the plugin through the `Plugins` screen in WordPress.
 3. Go to AudioLinter > Settings.
 4. Enter your AudioLinter API key.
@@ -101,6 +101,17 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.30 =
+
+* Changed: AudioLinter is now distributed through the WordPress.org plugin directory — install and update it like any other plugin. Pro is a property of your API key, so upgrading never means reinstalling.
+* New: first-run guidance — a Settings link in the plugins list, a dismissible setup notice, and a short setup panel that disappears once your key is saved.
+* New: the webhook token can be regenerated from the settings screen.
+* Fixed: security — the API key and webhook token are now masked instead of shown in plain text.
+* Fixed: security — messages from the AudioLinter service are escaped before being displayed.
+* Fixed: the upgrade button at the quota limit now works without any prior configuration.
+* Fixed: dead air is drawn as silence in the insights chart instead of at normal level.
+* Fixed: files with no measurable loudness are refused instead of being "repaired" into noise.
 
 = 1.0.29 =
 

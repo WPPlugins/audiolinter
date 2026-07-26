@@ -247,6 +247,113 @@ class RestApi
                 'permission_callback' => array($this, 'canEditPosts'),
             )
         );
+
+        // Upgrading changes what the site pays, so it needs the capability that
+        // owns the licence — not merely edit_posts, which every author has.
+        register_rest_route(
+            'audiolinter/v1',
+            '/billing/checkout',
+            array(
+                'methods' => 'POST',
+                'callback' => array($this, 'handleCreateCheckout'),
+                'permission_callback' => array($this, 'canManageOptions'),
+            )
+        );
+
+        register_rest_route(
+            'audiolinter/v1',
+            '/webhook-token/rotate',
+            array(
+                'methods' => 'POST',
+                'callback' => array($this, 'handleRotateWebhookToken'),
+                'permission_callback' => array($this, 'canManageOptions'),
+            )
+        );
+    }
+
+    /**
+     * Erzeugt den Webhook-Token neu.
+     *
+     * Ohne diesen Weg liess sich ein einmal offengelegter Token nur per
+     * Datenbankeingriff wechseln — auf Managed Hosting ohne WP-CLI faktisch
+     * gar nicht (SEC-14).
+     *
+     * @param WP_REST_Request $request Die aktuelle REST-Anfrage.
+     *
+     * @return WP_REST_Response Die REST-Antwort mit dem neuen Token.
+     */
+    public function handleRotateWebhookToken(WP_REST_Request $request): WP_REST_Response
+    {
+        unset($request);
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'webhook_token' => $this->dataManager->rotateWebhookToken(),
+                'message' => __('A new webhook token has been generated.', 'audiolinter'),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Laesst das Backend eine Checkout-URL fuer dieses Konto erzeugen.
+     *
+     * Ersetzt die frueheren statischen Checkout-URLs aus den Plugin-Settings:
+     * leer gelassen war der Upgrade-Button tot, und ein handgepflegter Wert
+     * trug nicht die Konto-Zuordnung, die der Webhook zwingend braucht
+     * (AUD-E-002, siehe docs/plugin-settings-policy.md).
+     *
+     * @param WP_REST_Request $request Die aktuelle REST-Anfrage.
+     *
+     * @return WP_REST_Response Die REST-Antwort.
+     */
+    public function handleCreateCheckout(WP_REST_Request $request): WP_REST_Response
+    {
+        $this->assertLegalConsentGranted();
+
+        $plan = (string) $request->get_param('plan');
+        if ($plan === '') {
+            $plan = 'pro_monthly';
+        }
+
+        $adminEmail = get_option('admin_email', '');
+        $email = is_string($adminEmail) ? trim($adminEmail) : '';
+
+        $response = $this->apiClient->createCheckout(
+            $plan,
+            $email,
+            admin_url('admin.php?page=audiolinter-settings')
+        );
+
+        if (is_wp_error($response)) {
+            return $this->errorToRestResponse($response);
+        }
+
+        $checkoutUrl = isset($response['checkout_url']) && is_string($response['checkout_url'])
+            ? $response['checkout_url']
+            : '';
+
+        if ($checkoutUrl === '') {
+            return new WP_REST_Response(
+                array(
+                    'success' => false,
+                    'message' => __(
+                        'The upgrade page could not be prepared. Please try again in a moment.',
+                        'audiolinter'
+                    ),
+                ),
+                502
+            );
+        }
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'checkout_url' => $checkoutUrl,
+            ),
+            200
+        );
     }
 
     /**
@@ -1034,18 +1141,7 @@ class RestApi
         $result = $this->apiClient->getAccountUsage();
 
         if (is_wp_error($result)) {
-            $errorData = $result->get_error_data();
-            $status = (is_array($errorData) && isset($errorData['status']) && (int) $errorData['status'] > 0)
-                ? (int) $errorData['status']
-                : 502;
-
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'message' => $result->get_error_message(),
-                ),
-                $status
-            );
+            return $this->errorToRestResponse($result);
         }
 
         return new WP_REST_Response(
@@ -1493,6 +1589,30 @@ class RestApi
     private function clearProcessingCompleted(int $postId): void
     {
         delete_post_meta($postId, self::COMPLETION_META_KEY);
+    }
+
+    /**
+     * Uebersetzt ein WP_Error des API-Clients in eine REST-Antwort.
+     *
+     * Gegenstueck zu sendApiErrorResponse() fuer Routen, die ihre Antwort
+     * zurueckgeben statt sie via wp_send_json_error() direkt auszuliefern.
+     *
+     * @param WP_Error $error Das vom API-Client gelieferte Fehlerobjekt.
+     */
+    private function errorToRestResponse(WP_Error $error): WP_REST_Response
+    {
+        $errorData = $error->get_error_data();
+        $status = (is_array($errorData) && isset($errorData['status']) && (int) $errorData['status'] > 0)
+            ? (int) $errorData['status']
+            : 502;
+
+        return new WP_REST_Response(
+            array(
+                'success' => false,
+                'message' => $error->get_error_message(),
+            ),
+            $status
+        );
     }
 
     /**

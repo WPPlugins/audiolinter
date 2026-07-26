@@ -562,6 +562,27 @@ class DataManager
     }
 
     /**
+     * Erzeugt den Webhook-Token neu und persistiert ihn.
+     *
+     * Der Token wurde bisher nur erzeugt, wenn er fehlte — es gab also keinen
+     * Weg, ihn zu rotieren, ausser einem manuellen Eingriff in die Datenbank.
+     * Ein Secret, das man nicht wechseln kann, ist ein Problem, sobald es
+     * einmal sichtbar war, etwa in einem Screenshot oder Support-Ticket
+     * (SEC-14). Das Backend braucht keinen Abgleich: der neue Token wird bei
+     * jedem Request mitgeschickt und nur gegen den zurueckkommenden Callback
+     * geprueft.
+     *
+     * @return string Der neue Token.
+     */
+    public function rotateWebhookToken(): string
+    {
+        $token = $this->generateWebhookToken();
+        update_option(AUDIOLINTER_OPTION_WEBHOOK_TOKEN, $token);
+
+        return $token;
+    }
+
+    /**
      * Liefert die Webhook-Konfiguration fuer externe Worker-Rueckrufe.
      *
      * Lokale Entwicklungsdomains werden bewusst ohne Webhook betrieben, damit

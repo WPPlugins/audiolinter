@@ -112,18 +112,22 @@
   // and clears this key so the next text/card render always repaints.
   let lastRenderKey = null;
 
-  const escapeHtml = (value) =>
-    String(value === null || value === undefined ? "" : value).replace(
-      /[&<>"']/g,
-      (char) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[char]
-    );
+  // Shared with audiolinter-core.js; the local fallback keeps this file safe if
+  // core is ever not enqueued on a screen (AUD-C-002).
+  const escapeHtml =
+    window.AudioLinterEscapeHtml ||
+    ((value) =>
+      String(value === null || value === undefined ? "" : value).replace(
+        /[&<>"']/g,
+        (char) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[char]
+      ));
 
   // mm:ss (or h:mm:ss for long files) from a seconds value.
   const formatDuration = (seconds) => {
@@ -138,11 +142,20 @@
     return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 
-  const setFeedback = (state, message) => {
-    let html = String(message || "");
+  /**
+   * Renders feedback text.
+   *
+   * `message` is treated as **plain text** and escaped: most callers pass a
+   * backend error string, and client code must not assume those can never
+   * contain markup (AUD-C-002). The few callers that genuinely need markup pass
+   * `isHtml: true` and are responsible for escaping their own interpolations —
+   * see the media-library case, where the filename is user-controlled.
+   */
+  const setFeedback = (state, message, { isHtml = false } = {}) => {
+    let html = isHtml ? String(message || "") : escapeHtml(message);
     if (state === "red" && supportUrl && !html.includes("audiolinter-support-link")) {
       html +=
-        `<br><br><a class="audiolinter-support-link" href="${supportUrl}" target="_blank" rel="noopener noreferrer">` +
+        `<br><br><a class="audiolinter-support-link" href="${escapeHtml(supportUrl)}" target="_blank" rel="noopener noreferrer">` +
         "Need help or want to report a problem?" +
         "</a>";
     }
@@ -1578,7 +1591,10 @@
       resetFeedbackForReanalyze();
       setFeedback(
         "green",
-        `Selected from media library: <strong>${selectedMediaItem.filename}</strong><br><small>${AudioLinterFormatBytes(selectedMediaItem.fileSizeBytes)}</small>`
+        // The filename comes from the Media Library, i.e. from whoever uploaded
+        // it — escape it even though the surrounding string is our own markup.
+        `Selected from media library: <strong>${escapeHtml(selectedMediaItem.filename)}</strong><br><small>${escapeHtml(AudioLinterFormatBytes(selectedMediaItem.fileSizeBytes))}</small>`,
+        { isHtml: true }
       );
 
       if (autoAnalyzeEnabled) {

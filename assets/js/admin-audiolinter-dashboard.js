@@ -1,3 +1,20 @@
+// Shared with audiolinter-core.js; the local fallback keeps this file safe if
+// core is ever not enqueued on a screen (AUD-C-002).
+const escapeHtml =
+  window.AudioLinterEscapeHtml ||
+  ((value) =>
+    String(value === null || value === undefined ? '' : value).replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[char]
+    ));
+
 let lufsChartInstance = null;
 let currentInsights = null;
 let currentPostId = null;
@@ -933,7 +950,7 @@ let lastModalRenderSig = null;
       setDashboardBusyState(false, "");
       await refreshCurrentPostState();
       const notice = ensureProcessingNotice();
-      notice.innerHTML = `<span class="audiolinter-processing-text">${message}</span>`;
+      notice.innerHTML = `<span class="audiolinter-processing-text">${escapeHtml(message)}</span>`;
       notice.classList.add("is-active");
       notice.classList.add("is-error");
       return;
@@ -1018,7 +1035,7 @@ let lastModalRenderSig = null;
       setDashboardBusyState(false, '');
       await refreshCurrentPostState();
       const notice = ensureProcessingNotice();
-      notice.innerHTML = `<span class="audiolinter-processing-text">${message}</span>`;
+      notice.innerHTML = `<span class="audiolinter-processing-text">${escapeHtml(message)}</span>`;
       notice.classList.add('is-active');
       notice.classList.add('is-error');
       return;
@@ -1090,12 +1107,9 @@ let lastModalRenderSig = null;
         '</div>' +
         (currentInsights.source_filename
           ? '<div class="audiolinter-insights-filename" title="' +
-            String(currentInsights.source_filename).replace(/"/g, '&quot;') +
+            escapeHtml(currentInsights.source_filename) +
             '"><span class="dashicons dashicons-format-audio" aria-hidden="true"></span>' +
-            String(currentInsights.source_filename)
-              .replace(/&/g, '&amp;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;') +
+            escapeHtml(currentInsights.source_filename) +
             '</div>'
           : '') +
         '</div>';
@@ -1106,7 +1120,7 @@ let lastModalRenderSig = null;
         '<div class="audiolinter-fix-box is-processing">' +
         '<div class="audiolinter-processing-inline">' +
         '<span class="audiolinter-spinner" aria-hidden="true"></span>' +
-        `<span class="audiolinter-processing-text">${dashboardProcessingMessage || 'Processing audio in the cloud...'}</span>` +
+        `<span class="audiolinter-processing-text">${escapeHtml(dashboardProcessingMessage || 'Processing audio in the cloud...')}</span>` +
         '</div>' +
         '</div>';
       fixContainer.innerHTML = html;

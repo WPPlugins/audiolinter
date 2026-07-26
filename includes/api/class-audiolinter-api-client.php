@@ -20,9 +20,9 @@ class ApiClient
     private const HTTP_STATUS_QUOTA_EXCEEDED = 402;
 
     /**
-     * HTTP-Status fuer "Virus gefunden".
+     * Backend-Fehlercode fuer "Virus gefunden".
      *
-     * @var int
+     * @var string
      */
     private const API_ERROR_CODE_VIRUS_FOUND = 'VIRUS_FOUND';
 
@@ -276,6 +276,49 @@ class ApiClient
     public function getAccountUsage()
     {
         return $this->makeRequest('/api/v1/account/usage');
+    }
+
+    /**
+     * Laesst das Backend eine Checkout-URL fuer das eigene Konto erzeugen.
+     *
+     * Frueher lag die Checkout-URL als statischer Wert in den Plugin-Settings.
+     * Das war doppelt kaputt: leer gelassen war der Upgrade-Button tot, und
+     * ausgefuellt fehlte `checkout[custom][api_key]`, ohne das der Webhook die
+     * Zahlung keinem Konto zuordnen kann. Das Backend erzeugt die URL jetzt
+     * selbst und haengt die Zuordnung an (AUD-E-002).
+     *
+     * @param string $plan       'pro_monthly' oder 'pro_yearly'.
+     * @param string $email      Rechnungs-E-Mail (nur genutzt, wenn das Konto keine hat).
+     * @param string $successUrl Rueckkehrziel nach erfolgreicher Zahlung.
+     *
+     * @return array|\WP_Error Dekodierte Backend-Antwort oder ein Fehlerobjekt.
+     */
+    public function createCheckout(string $plan, string $email, string $successUrl)
+    {
+        $plan = trim($plan);
+        if (!in_array($plan, array('pro_monthly', 'pro_yearly'), true)) {
+            return new \WP_Error(
+                'audiolinter_invalid_plan',
+                'Der angeforderte Tarif ist unbekannt.',
+                array('status' => 400)
+            );
+        }
+
+        return $this->makeRequest(
+            '/api/v1/billing/create-checkout',
+            array(
+                'method' => 'POST',
+                'body' => wp_json_encode(
+                    array(
+                        'plan' => $plan,
+                        'email' => $email,
+                        'api_key' => $this->apiKey,
+                        'success_url' => $successUrl,
+                        'source' => 'wordpress_plugin',
+                    )
+                ),
+            )
+        );
     }
 
     /**
@@ -678,96 +721,6 @@ class ApiClient
     }
 
     /**
-     * Parst eine HTTP-Antwort des Backends in Plugin-konforme Daten.
-     *
-     * @param array|\WP_Error $response Die rohe HTTP-Antwort.
-     * @param string          $url      Die Ziel-URL fuer Logging.
-     *
-     * @return array|\WP_Error
-     */
-    private function parseHttpResponse($response, string $url)
-    {
-        if (is_wp_error($response)) {
-            $this->logClientEvent(
-                'backend_request_failed',
-                array(
-                    'url' => $url,
-                    'wp_error' => $response->get_error_message(),
-                )
-            );
-
-            return new \WP_Error(
-                'audiolinter_api_request_failed',
-                'Die Verbindung zum AudioLinter-Backend ist fehlgeschlagen.',
-                array(
-                    'status' => 502,
-                    'details' => $response->get_error_message(),
-                )
-            );
-        }
-
-        $statusCode = (int) wp_remote_retrieve_response_code($response);
-        $body = wp_remote_retrieve_body($response);
-
-        if (in_array($statusCode, array(502, 504), true)) {
-            $this->logClientEvent(
-                'backend_gateway_timeout',
-                array(
-                    'url' => $url,
-                    'status_code' => $statusCode,
-                )
-            );
-
-            return new \WP_Error(
-                'audiolinter_api_gateway_timeout',
-                'Das AudioLinter-Backend ist aktuell nicht erreichbar. Bitte spaeter erneut versuchen.',
-                array(
-                    'status' => $statusCode,
-                )
-            );
-        }
-
-        if ($statusCode < 200 || $statusCode >= 300) {
-            $this->logClientEvent(
-                'backend_http_error',
-                array(
-                    'url' => $url,
-                    'status_code' => $statusCode,
-                    'backend_error_code' => $this->extractErrorCode($body),
-                )
-            );
-
-            return $this->mapHttpError($statusCode, $body);
-        }
-
-        if ($body === '') {
-            return array();
-        }
-
-        $decodedBody = json_decode($body, true);
-
-        if (json_last_error() !== JSON_ERROR_NONE || !is_array($decodedBody)) {
-            $this->logClientEvent(
-                'backend_invalid_json',
-                array(
-                    'url' => $url,
-                    'json_error' => json_last_error_msg(),
-                )
-            );
-
-            return new \WP_Error(
-                'audiolinter_api_invalid_json',
-                'Das AudioLinter-Backend hat eine ungueltige JSON-Antwort geliefert.',
-                array(
-                    'status' => $statusCode,
-                )
-            );
-        }
-
-        return $decodedBody;
-    }
-
-    /**
      * Uebersetzt bekannte Backend-HTTP-Status in praezise WordPress-Fehlerobjekte.
      *
      * @param int    $statusCode Der HTTP-Statuscode des Backends.
@@ -895,7 +848,8 @@ class ApiClient
      * Schreibt strukturierte Plugin-Logs fuer Backend-Kommunikation.
      *
      * @param string               $event   Kurzname des Ereignisses.
-     * @param array<string,string> $context Strukturierter Kontext fuer Support und Betrieb.
+     * @param array<string,scalar> $context Strukturierter Kontext fuer Support und Betrieb
+     *                                      (Werte werden per sprintf %s serialisiert).
      */
     private function logClientEvent(string $event, array $context = array()): void
     {

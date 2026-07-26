@@ -2381,3 +2381,43 @@
     transform: none;
   }
 }
+
+/* Masked secret fields (API key, webhook token) with a reveal toggle.
+   Both used to render as plain text, so they leaked into screenshots and
+   screen shares (SEC-14). */
+.audiolinter-secret-field {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.audiolinter-secret-field input[type="password"],
+.audiolinter-secret-field input[type="text"] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.audiolinter-secret-toggle {
+    flex: 0 0 auto;
+    min-width: 5rem;
+}
+
+/* First-run setup panel: shown only while no API key is stored. Users arriving
+   from wordpress.org have never seen the website, so the settings screen has to
+   say what to do before it shows a wall of fields. */
+.audiolinter-setup-panel {
+    border-left: 4px solid #b94f22;
+}
+
+.audiolinter-setup-steps {
+    margin: 0 0 0.5rem 1.25rem;
+    padding: 0;
+}
+
+.audiolinter-setup-steps li {
+    margin-bottom: 0.85rem;
+}
+
+.audiolinter-setup-steps li p {
+    margin: 0.5rem 0 0;
+}
