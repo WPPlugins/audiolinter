@@ -407,6 +407,7 @@ class AdminUi
                         <span class="audiolinter-stat-detail" data-account-usage-detail>
                             <?php echo esc_html($planCard['detail']); ?>
                         </span>
+                        <?php $this->renderPlanUpgradeLink($planCard); ?>
                     </div>
                     <div class="audiolinter-stat-card" data-account-usage-card="analysis">
                         <span class="audiolinter-stat-label">
@@ -906,6 +907,7 @@ class AdminUi
                         <span class="audiolinter-stat-detail">
                             <?php echo esc_html($planCard['detail']); ?>
                         </span>
+                        <?php $this->renderPlanUpgradeLink($planCard); ?>
                     </div>
                     <div class="audiolinter-stat-card">
                         <span class="audiolinter-stat-label">
@@ -1187,12 +1189,12 @@ class AdminUi
 
                                 <div class="audiolinter-setting-field">
                                     <label for="audiolinter_backend_url" class="audiolinter-setting-label">
-                                        <?php echo esc_html__('FastAPI backend URL', 'audiolinter'); ?>
+                                        <?php echo esc_html__('AudioLinter service URL', 'audiolinter'); ?>
                                     </label>
                                     <p class="audiolinter-setting-help">
                                         <?php
                                         echo esc_html__(
-                                            'Only change this if you are pointing the plugin to a different AudioLinter backend.',
+                                            'Leave this as it is. It only changes for a self-hosted or staging AudioLinter service; pointing it anywhere else stops analyses from working.',
                                             'audiolinter'
                                         );
                                         ?>
@@ -2237,7 +2239,78 @@ class AdminUi
             'detail' => $this->formatUsageResetLabel(
                 isset($usageSnapshot['reset_at']) ? (string) $usageSnapshot['reset_at'] : null
             ),
+            'tier' => $tier,
         );
+    }
+
+
+    /**
+     * Daten fuer das Settings-Skript (Secret-Toggles, Token-Rotation, Upgrade).
+     *
+     * @return array<string, string>
+     */
+    private function getSettingsScriptData(): array
+    {
+        return array(
+            'restBaseUrl' => esc_url_raw(rest_url()),
+            'nonce' => wp_create_nonce('wp_rest'),
+            'rotatingLabel' => __('Generating…', 'audiolinter'),
+            'checkoutLoadingLabel' => __('Opening checkout…', 'audiolinter'),
+            'checkoutFailedLabel' => __(
+                'Could not open the checkout. Please try again.',
+                'audiolinter'
+            ),
+            'rotateFailedLabel' => __(
+                'Could not generate a new token. Please try again.',
+                'audiolinter'
+            ),
+        );
+    }
+
+    /**
+     * Rendert den dauerhaften Upgrade-Einstieg unter der Tarif-Karte.
+     *
+     * Bis hierher gab es nur den situativen Weg: der Upgrade-Dialog erschien,
+     * wenn ein Kontingent erschoepft war oder eine Pro-Aktion angestossen wurde.
+     * Wer bewusst zahlen wollte, fand im Plugin also keinen Weg dorthin, ohne
+     * vorher gegen eine Grenze zu laufen.
+     *
+     * Bewusst zurueckhaltend: eine Zeile unter der Karte, nur im Free-Tarif, und
+     * kein Wort, das Druck aufbaut. Zahlende Nutzer sehen hier gar nichts.
+     *
+     * @param array<string, string> $planCard Ergebnis von buildPlanCardData().
+     */
+    private function renderPlanUpgradeLink(array $planCard): void
+    {
+        $tier = isset($planCard['tier']) ? (string) $planCard['tier'] : '';
+        if ($tier !== 'free') {
+            return;
+        }
+
+        ?>
+        <p class="audiolinter-plan-upgrade">
+            <button
+                type="button"
+                class="button button-secondary"
+                data-audiolinter-upgrade="pro_monthly"
+            >
+                <?php echo esc_html__('Upgrade to Pro', 'audiolinter'); ?>
+            </button>
+            <span class="audiolinter-plan-upgrade__hint">
+                <?php
+                echo esc_html__(
+                    'Adds one-click loudness repair and a higher daily limit. Your API key stays the same.',
+                    'audiolinter'
+                );
+                ?>
+            </span>
+            <span
+                class="audiolinter-plan-upgrade__status"
+                role="status"
+                aria-live="polite"
+            ></span>
+        </p>
+        <?php
     }
 
     /**
@@ -2402,6 +2475,26 @@ class AdminUi
             return;
         }
 
+        // Enqueued on every screen that renders the plan card, because the
+        // permanent upgrade entry point lives there — dashboard included, not
+        // just settings. Every handler inside guards its own selector, so the
+        // script is a no-op on a screen without those controls.
+        $registerSettingsScript = function (): void {
+            wp_enqueue_script(
+                'audiolinter-settings',
+                plugin_dir_url($this->pluginFile) . 'assets/js/admin-audiolinter-settings.js',
+                array(),
+                AUDIOLINTER_VERSION,
+                true
+            );
+
+            wp_localize_script(
+                'audiolinter-settings',
+                'AudioLinterSettingsData',
+                $this->getSettingsScriptData()
+            );
+        };
+
         $registerSupportScript = function (): void {
             wp_enqueue_script(
                 'audiolinter-support-dialog',
@@ -2419,6 +2512,7 @@ class AdminUi
         };
 
         if ($hook === 'toplevel_page_audiolinter-dashboard') {
+            $registerSettingsScript();
             wp_enqueue_style(
                 'audiolinter-admin-css',
                 plugin_dir_url($this->pluginFile) . 'assets/css/admin-audiolinter.css',
@@ -2524,29 +2618,7 @@ class AdminUi
                 AUDIOLINTER_VERSION
             );
 
-            // Reveal/hide toggles for the masked API key + webhook token,
-            // plus the token rotation button.
-            wp_enqueue_script(
-                'audiolinter-settings',
-                plugin_dir_url($this->pluginFile) . 'assets/js/admin-audiolinter-settings.js',
-                array(),
-                AUDIOLINTER_VERSION,
-                true
-            );
-
-            wp_localize_script(
-                'audiolinter-settings',
-                'AudioLinterSettingsData',
-                array(
-                    'restBaseUrl' => esc_url_raw(rest_url()),
-                    'nonce' => wp_create_nonce('wp_rest'),
-                    'rotatingLabel' => __('Generating…', 'audiolinter'),
-                    'rotateFailedLabel' => __(
-                        'Could not generate a new token. Please try again.',
-                        'audiolinter'
-                    ),
-                )
-            );
+            $registerSettingsScript();
 
             $registerSupportScript();
             return;

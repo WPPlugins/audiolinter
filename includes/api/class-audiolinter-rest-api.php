@@ -595,6 +595,16 @@ class RestApi
         $postId = isset($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
         $pendingPostId = isset($_POST['pending_post_id']) ? (int) $_POST['pending_post_id'] : 0;
 
+        // Ownership check (AUD-C-001). `upload_files` above is a site-wide
+        // capability: every Author holds it, so on its own it let one user write
+        // pending-task meta onto a post belonging to someone else. handleTriggerFix
+        // already guards this (WP-01) — this handler was missed. Whichever id the
+        // write below actually targets is the one that has to be editable.
+        $targetPostId = $postId > 0 ? $postId : $pendingPostId;
+        if ($targetPostId > 0) {
+            $this->assertEditablePost($targetPostId);
+        }
+
         if ($taskId !== '' && in_array($actionType, array('analyze', 'fix'), true)) {
             if ($postId > 0) {
                 $this->clearProcessingCompleted($postId);

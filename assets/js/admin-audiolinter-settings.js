@@ -93,6 +93,79 @@
       });
   }
 
+  /**
+   * Opens the hosted checkout from the permanent upgrade entry point.
+   *
+   * The URL is minted by the backend rather than read from a stored setting:
+   * a static checkout link carries no `checkout[custom][api_key]`, so the
+   * payment succeeds, the webhook rejects the event for lack of a key, and the
+   * customer pays without being upgraded (AUD-E-002). Only the backend can
+   * attach the key belonging to this site.
+   */
+  function openCheckout(button) {
+    var config = window.AudioLinterSettingsData || {};
+    var status = document.querySelector('.audiolinter-plan-upgrade__status');
+    var originalLabel = button.textContent;
+    var plan = button.getAttribute('data-audiolinter-upgrade') || 'pro_monthly';
+
+    if (!config.restBaseUrl || !config.nonce) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = config.checkoutLoadingLabel || 'Opening checkout…';
+
+    if (status) {
+      status.textContent = '';
+    }
+
+    var base = String(config.restBaseUrl).replace(/\/?$/, '/');
+
+    window
+      .fetch(base + 'audiolinter/v1/billing/checkout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-WP-Nonce': config.nonce
+        },
+        body: JSON.stringify({ plan: plan })
+      })
+      .then(function (response) {
+        return response.json().then(function (payload) {
+          return { ok: response.ok, payload: payload || {} };
+        });
+      })
+      .then(function (result) {
+        var url = result.ok && result.payload ? result.payload.checkout_url : '';
+
+        if (typeof url === 'string' && url !== '') {
+          // New tab: the admin keeps their settings screen, and a blocked
+          // popup still leaves them somewhere sensible.
+          window.open(url, '_blank', 'noopener,noreferrer');
+          return;
+        }
+
+        if (status) {
+          status.textContent =
+            (result.payload && result.payload.message) ||
+            config.checkoutFailedLabel ||
+            'Could not open the checkout. Please try again.';
+        }
+      })
+      .catch(function () {
+        if (status) {
+          status.textContent =
+            config.checkoutFailedLabel ||
+            'Could not open the checkout. Please try again.';
+        }
+      })
+      .finally(function () {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      });
+  }
+
   function init() {
     var buttons = document.querySelectorAll(SELECTOR);
 
@@ -101,6 +174,14 @@
         toggleSecret(button);
       });
     });
+
+    var upgradeButton = document.querySelector('[data-audiolinter-upgrade]');
+
+    if (upgradeButton) {
+      upgradeButton.addEventListener('click', function () {
+        openCheckout(upgradeButton);
+      });
+    }
 
     var rotateButton = document.querySelector('[data-audiolinter-rotate-token]');
 

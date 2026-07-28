@@ -4,7 +4,7 @@ Tags: audio, podcast, loudness, quality-control, media
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.30
+Stable tag: 1.0.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,14 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.31 =
+
+* New: you can now upgrade to Pro from the plan card in the dashboard and settings, instead of only when a limit is reached.
+* Changed: repaired audio keeps the sample rate and format of the file you uploaded. A 44.1 kHz podcast comes back at 44.1 kHz, and a WAV master comes back as a WAV instead of a lossy MP3.
+* Changed: the plugin author is now shown as SchweizerleLab, the business behind AudioLinter.
+* Changed: the backend URL field is named and described for what it is — a setting almost nobody should touch.
+* Fixed: security — saving a pending task now checks that you may edit that specific post, not just that you may upload files.
 
 = 1.0.30 =
 

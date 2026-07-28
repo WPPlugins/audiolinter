@@ -2421,3 +2421,27 @@
 .audiolinter-setup-steps li p {
     margin: 0.5rem 0 0;
 }
+
+/* Permanent upgrade entry point inside the plan card.
+   Sits below the card's own detail line and inherits the card's 6px grid gap,
+   so it reads as the last row of the card rather than an attached banner. The
+   hint is intentionally quieter than the surrounding meta text: this is a way
+   out for people who already decided, not a pitch. */
+.audiolinter-plan-upgrade {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  justify-items: start;
+}
+
+.audiolinter-plan-upgrade__hint {
+  color: #7a8188;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.audiolinter-plan-upgrade__status:not(:empty) {
+  color: #8a2c14;
+  font-size: 11px;
+  line-height: 1.45;
+}
