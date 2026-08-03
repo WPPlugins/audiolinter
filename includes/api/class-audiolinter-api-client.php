@@ -20,6 +20,20 @@ class ApiClient
     private const HTTP_STATUS_QUOTA_EXCEEDED = 402;
 
     /**
+     * Signaturschema, das dieses Plugin pruefen kann.
+     *
+     * Das Backend signiert Webhooks pro Request nach dieser Angabe: Version 2
+     * nutzt einen aus dem API-Key abgeleiteten Schluessel, damit der Key nicht
+     * mehr als Celery-Argument in den Broker wandert (AUD-B-003). Aeltere
+     * Installationen senden das Feld nicht und bekommen weiterhin Version 1 —
+     * ohne diese Fallunterscheidung wuerde deren Signaturpruefung fehlschlagen
+     * und das Ergebnis nie im Beitrag ankommen.
+     *
+     * @var int
+     */
+    private const WEBHOOK_SIGNATURE_VERSION = 2;
+
+    /**
      * Backend-Fehlercode fuer "Virus gefunden".
      *
      * @var string
@@ -121,6 +135,7 @@ class ApiClient
                         'upload_session_id' => $uploadSessionId,
                         'webhook_url' => $webhookUrl,
                         'webhook_token' => $webhookToken,
+                        'webhook_signature_version' => self::WEBHOOK_SIGNATURE_VERSION,
                     )
                 ),
             )
@@ -155,8 +170,36 @@ class ApiClient
                         'upload_session_id' => $uploadSessionId,
                         'webhook_url' => $webhookUrl,
                         'webhook_token' => $webhookToken,
+                        'webhook_signature_version' => self::WEBHOOK_SIGNATURE_VERSION,
                     )
                 ),
+            )
+        );
+    }
+
+    /**
+     * Bricht einen laufenden Analyse- oder Fix-Job ab.
+     *
+     * Das Backend stoppt den Worker und schreibt die verbrauchte Einheit
+     * zurueck, sofern der Job noch nicht fertig war.
+     *
+     * @return array|\WP_Error
+     */
+    public function cancelTask(string $taskId)
+    {
+        $taskId = trim($taskId);
+        if ($taskId === '') {
+            return new \WP_Error(
+                'audiolinter_invalid_task_id',
+                'Die Task-ID fuer den Abbruch ist ungueltig.',
+                array('status' => 400)
+            );
+        }
+
+        return $this->makeRequest(
+            '/api/v1/tasks/' . rawurlencode($taskId) . '/cancel',
+            array(
+                'method' => 'POST',
             )
         );
     }
@@ -524,6 +567,7 @@ class ApiClient
                         'upload_session_id' => $uploadSessionId,
                         'webhook_url' => $webhookUrl,
                         'webhook_token' => $webhookToken,
+                        'webhook_signature_version' => self::WEBHOOK_SIGNATURE_VERSION,
                     )
                 ),
             )

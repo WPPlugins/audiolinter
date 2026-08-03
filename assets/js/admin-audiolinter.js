@@ -73,6 +73,16 @@
   }
 
   let isProcessing = false;
+  // Set by the Cancel button and read by both phases of a run: the uploader
+  // checks it between parts, the task monitor at every poll.
+  let cancelRequested = false;
+  let cancelRefunded = false;
+  let activeUploader = null;
+  // A message the user just caused (cancellation) must stay readable. Without
+  // this the next background poll repainted the previous result over it within
+  // a couple of seconds and the user never learned whether the unit came back.
+  let holdFeedbackUntil = 0;
+  const FEEDBACK_HOLD_MS = 10000;
   let isStatusLocked = false;
   let lockMessageVisible = false;
   let currentPostId = Number(config.postId || 0);
@@ -304,6 +314,8 @@
 
   // ----- U1: structured result card (status pill + 2x2 metric chips + line) --
   const evaluateMetrics = window.AudioLinterEvaluateAnalysisMetrics;
+  const AudioLinterStatusPillLabel =
+    window.AudioLinterStatusPillLabel || ((state) => (state === "green" ? "Within range" : "Needs attention"));
 
   // severity: "" (neutral) | "warning" (amber) | "bad" (red). Accepts a plain
   // boolean too (legacy call sites) so `true` maps to "bad".
@@ -327,10 +339,7 @@
     const state = evaluation.status;
     const caption = String(options.caption || "").trim();
     const filename = String(options.filename || "").trim();
-    const pillLabel =
-      state === "green"
-        ? "Within range"
-        : "Needs attention";
+    const pillLabel = AudioLinterStatusPillLabel(state);
 
     const peakBad = evaluation.peakDbfs > evaluation.targets.targetPeakMax;
     const deadAirBad = evaluation.deadAir > 0;
@@ -409,6 +418,7 @@
           '<div class="audiolinter-progress__track">' +
           '<div class="audiolinter-progress__bar"></div>' +
           "</div>" +
+          '<button type="button" class="audiolinter-progress__cancel" data-audiolinter-cancel>Cancel</button>' +
           "</div>";
         root = feedbackEl.querySelector(".audiolinter-progress");
       }
@@ -755,6 +765,24 @@
     });
   };
 
+  // Put the stored fix status back to "fixed" after a re-analysis that never
+  // completed. The repaired file itself is unaffected — only the transient
+  // status needs clearing, and setFixArtifact merges, so resending the file
+  // reference leaves the rest of the artifact intact.
+  const clearReanalyzingStatus = async () => {
+    if (!currentFixedFile) {
+      return;
+    }
+
+    await saveResultToWordPress(null, null, {
+      fixResult: {
+        status: "success",
+        fix_status: "fixed",
+        fixed_file: currentFixedFile,
+      },
+    }).catch(() => {});
+  };
+
   const uploadApiClient = new AudioLinterUploadApiClient({
     restBaseUrl: (config.wpRestBaseUrl || "/wp-json/").replace(/\/?$/, "/"),
     nonce: config.wpRestNonce || config.nonce || "",
@@ -764,6 +792,7 @@
     const uploader = new AudioLinterMultipartUploader({
       apiClient: uploadApiClient,
       maxParallelUploads: 4,
+      shouldCancel: () => cancelRequested,
       onProgress: ({ percent }) => {
         // Upload occupies the first half of the continuous bar (0-50%); the
         // cloud poll phases fill the remainder.
@@ -775,10 +804,17 @@
       },
     });
 
-    const uploadResult = await uploader.uploadFile({
-      file,
-      postId: currentPostId,
-    });
+    // Held so Cancel can abort the request that is in flight right now.
+    activeUploader = uploader;
+    let uploadResult;
+    try {
+      uploadResult = await uploader.uploadFile({
+        file,
+        postId: currentPostId,
+      });
+    } finally {
+      activeUploader = null;
+    }
 
     return uploadApiClient.startUploadAnalysis({
       postId: currentPostId,
@@ -786,7 +822,61 @@
     });
   };
 
+  // Mirrors ALLOWED_UPLOAD_EXTENSIONS in the backend config. Kept here so the
+  // media picker can reject a format before uploading it rather than after.
+  const SUPPORTED_AUDIO_EXTENSIONS = ["MP3", "WAV", "M4A", "AAC"];
+
+  const isSupportedAudioFilename = (filename) => {
+    const extension = String(filename || "").split(".").pop().toUpperCase();
+    return SUPPORTED_AUDIO_EXTENSIONS.includes(extension);
+  };
+
+  // Read a media-library attachment in the browser, where the admin session
+  // already has access to it.
+  //
+  // The alternative — and the only path this used to take — is asking the
+  // backend to download the file from the site's own URL. That works for a
+  // public site and fails everywhere else: local and staging installs,
+  // intranet sites, HTTP basic auth, maintenance mode, bot protection. The
+  // backend gets a connection error or an HTML error page, and the editor
+  // reports "The media library file could not be imported." for a file that
+  // is sitting right there.
+  //
+  // The MIME type still comes from WordPress rather than the response, so
+  // only the source of the bytes changes, not what the upload declares.
+  const fetchMediaAttachmentAsFile = async (mediaItem) => {
+    const response = await fetch(mediaItem.url, { credentials: "same-origin" });
+    if (!response.ok) {
+      throw new Error(`Media request failed with status ${response.status}.`);
+    }
+
+    const blob = await response.blob();
+    if (!blob || blob.size <= 0) {
+      throw new Error("The media library file is empty.");
+    }
+
+    return new File([blob], mediaItem.filename, {
+      type: mediaItem.mimeType || blob.type || "application/octet-stream",
+    });
+  };
+
   const importMediaAndStartAnalysis = async (mediaItem) => {
+    // Only a failure to *read* the file falls back to the server-side import —
+    // the remaining case it covers is media offloaded to a CDN that the
+    // browser may not fetch cross-origin but the backend can. A failure of the
+    // upload itself is a real error and must surface instead of silently
+    // starting a second upload.
+    let mediaFile = null;
+    try {
+      mediaFile = await fetchMediaAttachmentAsFile(mediaItem);
+    } catch (_error) {
+      mediaFile = null;
+    }
+
+    if (mediaFile) {
+      return uploadAudioViaStorage(mediaFile);
+    }
+
     const importResult = await uploadApiClient.importMediaUpload({
       postId: currentPostId,
       sourceUrl: mediaItem.url,
@@ -876,6 +966,67 @@
     return editorTaskMonitor.waitForCompletion(taskId);
   };
 
+  // Cancel covers two phases with different consequences. During the upload
+  // nothing has been charged yet, so stopping is purely local (plus the
+  // multipart abort the uploader already performs). Once the cloud job runs the
+  // unit is spent, so the backend has to be told: it stops the worker and puts
+  // the unit back.
+  const AudioLinterTaskCancelledError = window.AudioLinterTaskCancelledError;
+
+  const isTaskCancelledError = (error) =>
+    cancelRequested ||
+    (AudioLinterTaskCancelledError && error instanceof AudioLinterTaskCancelledError);
+
+  // Say whether the unit came back. "Cancelled" alone leaves the user checking
+  // their quota to find out what it cost them.
+  const buildCancelledMessage = () => {
+    holdFeedbackUntil = Date.now() + FEEDBACK_HOLD_MS;
+    return cancelRefunded
+      ? "Cancelled. The unit was credited back to today's quota."
+      : "Cancelled. Nothing was charged.";
+  };
+
+  const requestCancel = async (button) => {
+    if (!isProcessing || cancelRequested) {
+      return;
+    }
+
+    cancelRequested = true;
+    editorTaskMonitor.requestCancel();
+    if (activeUploader) {
+      activeUploader.abortActiveRequests();
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Cancelling…";
+    }
+
+    try {
+      // The client already unwraps WordPress's {success, data} envelope, so the
+      // refund flag sits at the top level.
+      const { payload } = await uploadApiClient.cancelTask({
+        postId: currentPostId,
+      });
+      // No pending task recorded means the job never reached the cloud — the
+      // upload is being stopped locally and there is nothing to refund.
+      cancelRefunded = Boolean(payload?.refunded);
+    } catch (_error) {
+      // The local stop above already happened; a failed call must not leave
+      // the editor stuck behind a spinner.
+    }
+  };
+
+  feedbackEl.addEventListener("click", (event) => {
+    const cancelButton = event.target.closest("[data-audiolinter-cancel]");
+    if (!cancelButton) {
+      return;
+    }
+
+    event.preventDefault();
+    requestCancel(cancelButton);
+  });
+
   const fetchBulkStatusForCurrentPost = async () => {
     const response = await fetch(
       window.AudioLinterBuildRestRoute(restBaseUrl, `audiolinter/v1/bulk-status?ids=${encodeURIComponent(currentPostId)}`),
@@ -897,8 +1048,21 @@
       : null;
   };
 
+  const hasPendingSelection = () =>
+    Boolean(selectedMediaItem || (fileInput.files && fileInput.files[0]));
+
   const applyEditorStatus = (data) => {
     if (!data || typeof data !== "object") {
+      return;
+    }
+
+    // This runs on a background poll every few seconds. Repainting while the
+    // user has just picked a file replaced the "Selected from media library"
+    // confirmation with the *previous* result seconds after choosing — and the
+    // result branch below also cleared the selection, so clicking Analyze then
+    // reported "Unsupported file format" for a file the user had visibly
+    // selected. A poll is not allowed to discard a pending user action.
+    if (isProcessing || hasPendingSelection() || Date.now() < holdFeedbackUntil) {
       return;
     }
 
@@ -926,7 +1090,8 @@
       });
       setFeedback(feedback.state, feedback.message);
     }
-    selectedMediaItem = null;
+    // Only reached when nothing is selected (see the guard above), so this
+    // just keeps the dropzone label in step with the rendered result.
     fileInput.value = "";
     setDropzoneFilename("");
   };
@@ -963,7 +1128,12 @@
     const file = fileInput.files && fileInput.files[0];
     const mediaItem = selectedMediaItem;
     if (!file && !mediaItem) {
-      setFeedback("red", "Error: Unsupported file format.");
+      // Says what is actually wrong. "Unsupported file format" sent people
+      // looking for a problem with their audio when nothing was selected.
+      setFeedback(
+        "red",
+        "Please choose an audio file or pick one from the media library first."
+      );
       return;
     }
 
@@ -1075,6 +1245,11 @@
           return;
         }
 
+        if (isTaskCancelledError(error)) {
+          setFeedback("orange", buildCancelledMessage());
+          return;
+        }
+
         if (error instanceof Error && error.message === "BACKEND_UNREACHABLE") {
           setFeedback("red", BACKEND_UNREACHABLE_MESSAGE);
           return;
@@ -1119,6 +1294,13 @@
         return;
       }
 
+      // The user asked for this — report it as a completed action, not as a
+      // failure they need to do something about.
+      if (isTaskCancelledError(error)) {
+        setFeedback("orange", buildCancelledMessage());
+        return;
+      }
+
       if (isBackendFetchError(error)) {
         setFeedback("red", BACKEND_UNREACHABLE_MESSAGE);
         return;
@@ -1128,9 +1310,18 @@
       setFeedback("red", `Analysis failed: ${message}`);
     } finally {
       setLoading(false);
-      if (!analysisSucceeded && !quotaExceeded) {
+      // A cancellation is not a failure. Recording one stored status="error"
+      // on the post, and the next background poll painted "Analysis failed or
+      // was aborted" over the cancel confirmation — permanently, since the
+      // status survives reloads.
+      if (!analysisSucceeded && !quotaExceeded && !cancelRequested) {
         saveResultToWordPress({ status: "error" }, null, { clearPending: true }).catch(() => {});
       }
+      if (cancelRequested) {
+        refreshUsageCards().catch(() => {});
+      }
+      cancelRequested = false;
+      cancelRefunded = false;
     }
   };
 
@@ -1301,6 +1492,15 @@
         // Re-analysis failed — fall through and still surface the download.
       }
 
+      if (!repairedRendered) {
+        // Starting the re-analysis flipped the stored fix status to
+        // "reanalyzing", and only a successful save flipped it back. Every
+        // failure path above is swallowed on purpose, so the post was left
+        // claiming a re-analysis was running forever — the status survives a
+        // reload and there is no second attempt to clear it.
+        await clearReanalyzingStatus();
+      }
+
       if (!repairedRendered && lastRenderedMetrics) {
         lastRenderKey = "";
         renderResultCard(lastRenderedMetrics, {
@@ -1317,6 +1517,12 @@
       ) {
         return;
       }
+
+      if (isTaskCancelledError(error)) {
+        setFeedback("orange", buildCancelledMessage());
+        return;
+      }
+
       setFeedback(
         "red",
         (error && error.message) || "The audio fix could not be completed."
@@ -1324,6 +1530,11 @@
     } finally {
       isFixRunning = false;
       setLoading(false);
+      if (cancelRequested) {
+        refreshUsageCards().catch(() => {});
+      }
+      cancelRequested = false;
+      cancelRefunded = false;
     }
   };
 
@@ -1582,6 +1793,19 @@
         setFeedback(
           "red",
           "The selected media item does not expose the required audio metadata."
+        );
+        return;
+      }
+
+      // The media picker lists every audio attachment, including formats the
+      // analysis does not accept (OGG, FLAC, …). Rejecting them here names the
+      // problem at the moment of choosing; letting them through meant a full
+      // upload first and then a bare "unsupported file format".
+      if (!isSupportedAudioFilename(selectedMediaItem.filename)) {
+        selectedMediaItem = null;
+        setFeedback(
+          "red",
+          `This format is not supported. Please choose a ${SUPPORTED_AUDIO_EXTENSIONS.join(", ")} file.`
         );
         return;
       }

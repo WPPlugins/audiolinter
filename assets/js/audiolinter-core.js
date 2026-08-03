@@ -179,9 +179,23 @@
       && isWithinTargetRange
       && peakDbfs <= TARGET_PEAK_MAX;
 
-    const status = isLoudnessCompliant && deadAir === 0
-      ? 'green'
-      : 'red';
+    // Three states, because two could not describe a repaired file honestly.
+    // A successful fix leaves loudness on target but never touches silence, so
+    // a binary green/red painted that result red and captioned it "Needs
+    // attention" — directly above a sentence saying the post was within range
+    // and a note explaining that the fix deliberately leaves silence alone.
+    // `warning` is that outcome: nothing left for AudioLinter to do, one thing
+    // left for the author to do.
+    let status = 'red';
+    if (isLoudnessCompliant) {
+      status = deadAir === 0 ? 'green' : 'warning';
+    }
+
+    if (status === 'warning') {
+      recommendation = deadAir === 1
+        ? 'Loudness is on target. One silent section remains — trim it in your editor.'
+        : `Loudness is on target. ${deadAir} silent sections remain — trim them in your editor.`;
+    }
 
     return {
       status,
@@ -237,6 +251,19 @@
     return issues;
   }
 
+  // One vocabulary for the three states, shared by the editor card, the
+  // dashboard row and the insights summary. Defined once so the surfaces
+  // cannot drift apart the way the pill and the recommendation sentence did.
+  function statusPillLabel(status) {
+    if (status === 'green') {
+      return 'Within range';
+    }
+    if (status === 'warning') {
+      return 'Loudness fixed';
+    }
+    return 'Needs attention';
+  }
+
   function buildAnalysisFeedback(metrics = {}, options = {}) {
     const evaluation = evaluateAnalysisMetrics(metrics);
     const heading = options.heading || 'Analysis completed';
@@ -245,13 +272,17 @@
       : 'No Dead Air segments detected.';
     const issues = describeAnalysisIssues(metrics);
     // statusSummary only consumes issues[0] when status is red (it substitutes
-    // a fixed sentence for green) — remainingIssues must reflect that, or an
-    // issue that doesn't affect status (e.g. a high LRA on an otherwise green
-    // file) would be silently dropped instead of listed.
-    const statusSummary = evaluation.status === 'green'
-      ? 'This file is within the recommended loudness and peak range.'
-      : (issues[0] || 'This file still needs attention before publication.');
-    const remainingIssues = evaluation.status === 'green' ? issues : issues.slice(1);
+    // a fixed sentence for the other two) — remainingIssues must reflect that,
+    // or an issue that doesn't affect status (e.g. a high LRA on an otherwise
+    // green file) would be silently dropped instead of listed.
+    const isRed = evaluation.status === 'red';
+    let statusSummary = 'This file is within the recommended loudness and peak range.';
+    if (isRed) {
+      statusSummary = issues[0] || 'This file still needs attention before publication.';
+    } else if (evaluation.status === 'warning') {
+      statusSummary = 'Loudness and peak are on target; only silent sections remain.';
+    }
+    const remainingIssues = isRed ? issues.slice(1) : issues;
 
     return {
       state: evaluation.status,
@@ -283,6 +314,15 @@
     constructor(message = 'Your AudioLinter quota has been reached.') {
       super(message);
       this.name = 'AudioLinterQuotaExceededError';
+    }
+  }
+
+  // Distinguishes "the user stopped this" from a real failure, so the UI can
+  // report it calmly instead of as an error the user needs to act on.
+  class AudioLinterTaskCancelledError extends Error {
+    constructor(message = 'The job was cancelled.') {
+      super(message);
+      this.name = 'AudioLinterTaskCancelledError';
     }
   }
 
@@ -692,6 +732,18 @@
       this.timeoutMs = 180000;
       this.pollIntervalMs = 2500;
       this.backoffScheduleMs = [1000, 2000, 4000, 8000, 16000];
+      this.cancelRequested = false;
+    }
+
+    // Cancelling is a request from the UI, not something the loop can detect.
+    // The flag is read at the top of every iteration, so the loop stops at the
+    // next poll instead of running to completion behind a dismissed spinner.
+    requestCancel() {
+      this.cancelRequested = true;
+    }
+
+    resetCancelState() {
+      this.cancelRequested = false;
     }
 
     getRetryDelayMs(attemptNumber) {
@@ -726,8 +778,13 @@
     async waitForCompletion(taskId) {
       const timeoutAt = Date.now() + this.timeoutMs;
       let retryAttempts = 0;
+      this.resetCancelState();
 
       while (Date.now() < timeoutAt) {
+        if (this.cancelRequested) {
+          throw new AudioLinterTaskCancelledError();
+        }
+
         try {
           const { response, payload } = await this.api.fetchTaskStatus(taskId);
           const taskState = String(payload?.status || 'PROCESSING').toUpperCase();
@@ -819,9 +876,11 @@
   window.AudioLinterResolveApiError = resolveApiError;
   window.AudioLinterResolvePeakDbfs = resolvePeakDbfs;
   window.AudioLinterEvaluateAnalysisMetrics = evaluateAnalysisMetrics;
+  window.AudioLinterStatusPillLabel = statusPillLabel;
   window.AudioLinterDescribeAnalysisIssues = describeAnalysisIssues;
   window.AudioLinterBuildAnalysisFeedback = buildAnalysisFeedback;
   window.AudioLinterQuotaExceededError = AudioLinterQuotaExceededError;
+  window.AudioLinterTaskCancelledError = AudioLinterTaskCancelledError;
   window.AudioLinterUpsellManager = AudioLinterUpsellManager;
   window.AudioLinterUpsell = upsellManager;
   window.AudioLinterTaskMonitorApi = AudioLinterTaskMonitorApi;

@@ -240,6 +240,16 @@ class RestApi
 
         register_rest_route(
             'audiolinter/v1',
+            '/tasks/cancel',
+            array(
+                'methods' => 'POST',
+                'callback' => array($this, 'handleCancelTask'),
+                'permission_callback' => array($this, 'canEditPosts'),
+            )
+        );
+
+        register_rest_route(
+            'audiolinter/v1',
             '/fixes/insert-into-media',
             array(
                 'methods' => 'POST',
@@ -766,6 +776,67 @@ class RestApi
         );
 
         wp_send_json_success($result, 202);
+    }
+
+    /**
+     * Bricht den laufenden Job eines Beitrags ab.
+     *
+     * Der Task wird nicht direkt aus dem Request uebernommen: `edit_posts` ist
+     * eine seitenweite Capability, jeder Autor besitzt sie. Ohne Abgleich mit
+     * dem gespeicherten Pending-Task koennte ein Autor mit geratener Task-ID
+     * den Job eines fremden Beitrags stoppen — und dessen Kontingent
+     * zurueckbuchen lassen. Abgebrochen wird nur, was fuer genau diesen
+     * Beitrag vermerkt ist (AUD-C-001).
+     *
+     * @param WP_REST_Request $request Die aktuelle REST-Anfrage.
+     */
+    public function handleCancelTask(WP_REST_Request $request): void
+    {
+        $payload = $request->get_json_params();
+        $postId = isset($payload['post_id']) ? (int) $payload['post_id'] : 0;
+
+        $this->assertEditablePost($postId);
+
+        $pendingTask = $this->dataManager->getPendingTask($postId);
+        $taskId = isset($pendingTask['task_id']) ? (string) $pendingTask['task_id'] : '';
+
+        if ($taskId === '') {
+            wp_send_json_error(
+                array('message' => 'Fuer diesen Beitrag laeuft kein abbrechbarer Job.'),
+                404
+            );
+        }
+
+        $result = $this->uploadService->cancelTask($taskId);
+
+        if (is_wp_error($result)) {
+            $this->logRestEvent(
+                'task_cancel_failed',
+                array(
+                    'post_id' => (string) $postId,
+                    'task_id' => $taskId,
+                    'error_code' => $result->get_error_code(),
+                )
+            );
+
+            $this->sendApiErrorResponse($result);
+        }
+
+        // The job is gone either way; leaving the post marked as processing
+        // would keep the editor showing a spinner for work that stopped.
+        $this->dataManager->clearPendingTask($postId);
+        $this->markProcessingCompleted($postId);
+
+        $this->logRestEvent(
+            'task_cancelled',
+            array(
+                'post_id' => (string) $postId,
+                'task_id' => $taskId,
+                'refunded' => !empty($result['refunded']) ? '1' : '0',
+            )
+        );
+
+        wp_send_json_success($result);
     }
 
     /**
@@ -1465,6 +1536,18 @@ class RestApi
      *
      * @return bool True, wenn die Signatur gueltig ist.
      */
+    /**
+     * Prueft die HMAC-Signatur des eingehenden Webhooks.
+     *
+     * Signiert wird seit AUD-B-003 mit einem aus dem API-Key abgeleiteten
+     * Schluessel, damit der API-Key selbst nicht mehr als Celery-Argument in den
+     * Broker wandert. Das Backend entscheidet pro Request anhand der vom Plugin
+     * gemeldeten Version, welches Schema es verwendet — nach einem Rollback des
+     * Backends kaeme also wieder die alte Signatur an. Beide werden akzeptiert;
+     * das schwaecht nichts ab, weil der abgeleitete Schluessel ohnehin nur aus
+     * dem API-Key entsteht. Die Legacy-Variante faellt weg, sobald das Backend
+     * sie nicht mehr sendet.
+     */
     private function isValidWebhookSignature(WP_REST_Request $request): bool
     {
         $apiKey = $this->dataManager->getApiKey();
@@ -1475,9 +1558,22 @@ class RestApi
             return false;
         }
 
-        $expected_signature = hash_hmac('sha256', $rawBody, $apiKey);
+        $candidates = array(
+            $this->dataManager->getWebhookSignatureKey(),
+            $apiKey,
+        );
 
-        return hash_equals($expected_signature, $receivedSignature);
+        foreach ($candidates as $signingKey) {
+            if ($signingKey === '') {
+                continue;
+            }
+
+            if (hash_equals(hash_hmac('sha256', $rawBody, $signingKey), $receivedSignature)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

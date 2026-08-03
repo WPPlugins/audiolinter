@@ -27,6 +27,11 @@ class DataManager
     private const LRA_GOOD_MAX = 7.5;
     private const LRA_HIGH_MIN = 12.0;
 
+    // HKDF-Info-Label fuer die Ableitung des Webhook-Signaturschluessels.
+    // Muss identisch zu WEBHOOK_SIGNING_INFO in
+    // backend/app/services/webhook_signing.py sein.
+    private const WEBHOOK_SIGNATURE_INFO = 'audiolinter.webhook-signature.v1';
+
     /**
      * Liefert das im Plugin kommunizierte Upload-Hardlimit in Bytes.
      */
@@ -192,11 +197,18 @@ class DataManager
         }
 
         $isWithinTargetRange = $lufs >= self::TARGET_LUFS_MIN && $lufs <= self::TARGET_LUFS_MAX;
-        if ($isWithinTargetRange && $peakDbfs <= self::TARGET_PEAK_MAX && $deadAir === 0) {
-            return 'green';
+        if (!$isWithinTargetRange || $peakDbfs > self::TARGET_PEAK_MAX) {
+            return 'red';
         }
 
-        return 'red';
+        // Loudness is on target — everything AudioLinter controls is done.
+        // Dead air is content the cloud fix deliberately never touches, so it
+        // cannot make the result red: that painted a successful repair as a
+        // failure. It gets its own state instead. Mirrors
+        // evaluateAnalysisMetrics() in audiolinter-core.js; the two must agree,
+        // because the server renders the first card and JS renders every one
+        // after it.
+        return $deadAir === 0 ? 'green' : 'warning';
     }
 
     /**
@@ -215,6 +227,23 @@ class DataManager
         }
 
         if ($lufs >= self::TARGET_LUFS_MIN && $lufs <= self::TARGET_LUFS_MAX) {
+            // In the warning state the loudness sentence alone would read as
+            // an all-clear next to an amber pill — name the one thing still
+            // open instead.
+            if ($this->evaluateQcResultStatus($metrics) === 'warning') {
+                $deadAir = isset($metrics['dead_air_incidents']) && is_numeric($metrics['dead_air_incidents'])
+                    ? (int) $metrics['dead_air_incidents']
+                    : 0;
+
+                return $deadAir === 1
+                    ? __('Loudness is on target. One silent section remains — trim it in your editor.', 'audiolinter')
+                    : sprintf(
+                        /* translators: %d: number of detected silent sections. */
+                        __('Loudness is on target. %d silent sections remain — trim them in your editor.', 'audiolinter'),
+                        $deadAir
+                    );
+            }
+
             return __('Your post is within the target range.', 'audiolinter');
         }
 
@@ -559,6 +588,30 @@ class DataManager
         }
 
         return $token;
+    }
+
+    /**
+     * Leitet den Schluessel ab, mit dem das Backend eingehende Webhooks signiert.
+     *
+     * Frueher signierte das Backend mit dem API-Key selbst — der musste dazu als
+     * Celery-Argument an den Worker und lag damit im Broker (AUD-B-003). Der
+     * abgeleitete Schluessel taugt nicht zum Aufruf der API, also ist es
+     * unkritisch, dass er dort auftaucht.
+     *
+     * Beide Seiten rechnen ihn unabhaengig aus; ausgetauscht wird nichts. Die
+     * Konstruktion muss deshalb exakt der Python-Seite entsprechen
+     * (backend/app/services/webhook_signing.py) — eine Abweichung wirft keinen
+     * Fehler, sondern laesst jede Signaturpruefung stillschweigend scheitern.
+     */
+    public function getWebhookSignatureKey(): string
+    {
+        $apiKey = $this->getApiKey();
+
+        if ($apiKey === '') {
+            return '';
+        }
+
+        return hash_hmac('sha256', self::WEBHOOK_SIGNATURE_INFO, $apiKey);
     }
 
     /**

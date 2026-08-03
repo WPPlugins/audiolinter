@@ -6,7 +6,7 @@
  * Plugin Name: AudioLinter
  * Plugin URI: https://audiolinter.com
  * Description: Audio quality control inside the post editor.
- * Version: 1.0.31
+ * Version: 1.0.32
  * Author: SchweizerleLab
  * Text Domain: audiolinter
  * Domain Path: /languages
@@ -30,7 +30,7 @@ class_alias(\AudioLinter\Api\RestApi::class, 'AudioLinter_REST_API');
 class_alias(\AudioLinter\Services\UploadService::class, 'AudioLinter_Upload_Service');
 class_alias(\AudioLinter\Admin\AdminUi::class, 'AudioLinter_Admin_UI');
 
-const AUDIOLINTER_VERSION = '1.0.31';
+const AUDIOLINTER_VERSION = '1.0.32';
 const AUDIOLINTER_OPTION_ACTIVE_POST_TYPES = 'audiolinter_active_post_types';
 const AUDIOLINTER_OPTION_BACKEND_URL = 'audiolinter_backend_url';
 const AUDIOLINTER_OPTION_AUTO_ANALYZE = 'audiolinter_auto_analyze';

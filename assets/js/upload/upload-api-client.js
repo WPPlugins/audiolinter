@@ -62,6 +62,14 @@
       });
     }
 
+    // The task id comes from the post's stored pending task, not from here —
+    // see handleCancelTask() for why the caller is not trusted to name it.
+    async cancelTask({ postId }) {
+      return this.request('tasks/cancel', {
+        post_id: postId,
+      });
+    }
+
     async request(path, body) {
       const response = await window.fetch(
         `${this.restBaseUrl}audiolinter/v1/${String(path || '').replace(/^\/+/, '')}`,

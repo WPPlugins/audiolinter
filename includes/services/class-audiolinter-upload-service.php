@@ -140,4 +140,14 @@ class UploadService
             $webhookToken
         );
     }
+
+    /**
+     * Bricht einen laufenden Analyse- oder Fix-Job ab.
+     *
+     * @return array|\WP_Error
+     */
+    public function cancelTask(string $taskId)
+    {
+        return $this->apiClient->cancelTask($taskId);
+    }
 }

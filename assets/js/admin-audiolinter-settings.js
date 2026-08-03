@@ -104,7 +104,13 @@
    */
   function openCheckout(button) {
     var config = window.AudioLinterSettingsData || {};
-    var status = document.querySelector('.audiolinter-plan-upgrade__status');
+    // Scoped to the button that was pressed: the same handler serves the plan
+    // card and the insights panel, and a failure message belongs next to the
+    // control the user just used, not in whichever card happens to be first.
+    var container = button.closest ? button.closest('.audiolinter-plan-upgrade, .audiolinter-upsell') : null;
+    var status = container
+      ? container.querySelector('.audiolinter-plan-upgrade__status')
+      : document.querySelector('.audiolinter-plan-upgrade__status');
     var originalLabel = button.textContent;
     var plan = button.getAttribute('data-audiolinter-upgrade') || 'pro_monthly';
 
@@ -175,13 +181,18 @@
       });
     });
 
-    var upgradeButton = document.querySelector('[data-audiolinter-upgrade]');
+    // Delegated: the plan card's button exists at load, but the one in the
+    // insights panel is rendered when the panel opens. A direct binding would
+    // catch the first and miss the second entirely.
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      var button = target && target.closest ? target.closest('[data-audiolinter-upgrade]') : null;
 
-    if (upgradeButton) {
-      upgradeButton.addEventListener('click', function () {
-        openCheckout(upgradeButton);
-      });
-    }
+      if (button) {
+        event.preventDefault();
+        openCheckout(button);
+      }
+    });
 
     var rotateButton = document.querySelector('[data-audiolinter-rotate-token]');
 

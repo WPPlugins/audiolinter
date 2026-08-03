@@ -211,9 +211,18 @@ class AdminUi
         $screen = get_current_screen();
         $screenId = $screen instanceof \WP_Screen ? $screen->id : '';
 
-        // Scoped, not site-wide: the plugins list (where activation happens)
-        // and AudioLinter's own screens. Nowhere else.
-        $isRelevantScreen = $screenId === 'plugins'
+        // Scoped, not site-wide: the dashboard (the first screen an admin sees
+        // after logging in, and the only one they are guaranteed to visit), the
+        // plugins list (where activation happens), and AudioLinter's own
+        // screens. Nowhere else.
+        //
+        // The dashboard was initially left out to avoid adding to the notice
+        // pile there. That was the wrong trade: someone who activates via
+        // WP-CLI, or simply logs in a day later, never passes the plugins list
+        // and so never learns a key is needed. The notice is dismissible and
+        // disappears for good once a key is saved.
+        $isRelevantScreen = $screenId === 'dashboard'
+            || $screenId === 'plugins'
             || strpos($screenId, 'audiolinter') !== false;
 
         if (!$isRelevantScreen) {
@@ -331,7 +340,17 @@ class AdminUi
             )
         );
         ?>
-        <div class="wrap audiolinter-admin-shell">
+        <div
+            class="wrap audiolinter-admin-shell"
+            <?php
+            // The tier is already known here; emitting it saves the dashboard
+            // script a round trip and, more importantly, removes a race. Its
+            // usage snapshot is only fetched *after* an analysis or fix, so on a
+            // plain page load the tier was unknown — and the insights panel then
+            // fell back to showing a repair button to free accounts.
+            ?>
+            data-audiolinter-tier="<?php echo esc_attr($planCard['tier'] ?? ''); ?>"
+        >
             <div class="audiolinter-page-hero">
                 <div>
                     <p class="audiolinter-eyebrow">
@@ -1876,9 +1895,13 @@ class AdminUi
             $peakLabel = $peakDbfs !== null
                 ? sprintf('%.1f dBTP', $peakDbfs)
                 : '—';
-            $pillLabel = $state === 'green'
-                ? __('Within range', 'audiolinter')
-                : __('Needs attention', 'audiolinter');
+            if ($state === 'green') {
+                $pillLabel = __('Within range', 'audiolinter');
+            } elseif ($state === 'warning') {
+                $pillLabel = __('Loudness fixed', 'audiolinter');
+            } else {
+                $pillLabel = __('Needs attention', 'audiolinter');
+            }
 
             // severity: '' (neutral) | 'warning' (amber) | 'bad' (red).
             $renderChip = static function (string $label, string $value, string $severity = ''): string {

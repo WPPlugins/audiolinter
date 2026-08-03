@@ -4,6 +4,7 @@
       apiClient,
       maxParallelUploads = 4,
       onProgress = null,
+      shouldCancel = null,
     } = {}) {
       if (!apiClient) {
         throw new Error('AudioLinterMultipartUploader requires an apiClient.');
@@ -12,6 +13,26 @@
       this.apiClient = apiClient;
       this.maxParallelUploads = Math.max(1, Number(maxParallelUploads) || 1);
       this.onProgress = typeof onProgress === 'function' ? onProgress : null;
+      // Checked before each part rather than mid-request: parts are bounded in
+      // size, so the wait is short, and throwing here reuses the existing
+      // failure path that aborts the multipart session server-side. Without
+      // that abort the storage would keep the orphaned parts.
+      this.shouldCancel = typeof shouldCancel === 'function' ? shouldCancel : null;
+      this.activeRequests = new Set();
+    }
+
+    // Aborts whatever is in flight. The rejected part propagates out of
+    // runPartUploads, and the existing failure path aborts the multipart
+    // session so storage does not keep orphaned parts.
+    abortActiveRequests() {
+      this.activeRequests.forEach((request) => {
+        try {
+          request.abort();
+        } catch (_error) {
+          // Already finished — nothing to abort.
+        }
+      });
+      this.activeRequests.clear();
     }
 
     async uploadFile({ file, postId }) {
@@ -58,6 +79,12 @@
 
       try {
         await this.runPartUploads(parts, async (part) => {
+          if (this.shouldCancel && this.shouldCancel()) {
+            throw new (window.AudioLinterTaskCancelledError || Error)(
+              'The upload was cancelled.'
+            );
+          }
+
           const uploadUrl = uploadUrls.get(part.partNumber);
           if (!uploadUrl) {
             throw new Error(`Missing upload URL for part ${part.partNumber}.`);
@@ -143,6 +170,14 @@
       return new Promise((resolve, reject) => {
         const request = new window.XMLHttpRequest();
         request.open('PUT', uploadUrl, true);
+
+        // Checking between parts is not enough to cancel: anything below the
+        // part size is a single request, so by the time the user reaches the
+        // button the only part is already in flight and the upload runs to
+        // completion. Tracking the request lets cancellation abort it.
+        this.activeRequests.add(request);
+        const forget = () => this.activeRequests.delete(request);
+        request.addEventListener('loadend', forget);
 
         request.upload.addEventListener('progress', (event) => {
           if (!event.lengthComputable) {

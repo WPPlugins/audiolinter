@@ -4,7 +4,7 @@ Tags: audio, podcast, loudness, quality-control, media
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.31
+Stable tag: 1.0.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,21 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.32 =
+
+* New: cancel a running analysis or repair. If you picked the wrong episode you no longer have to wait it out — the job stops, and the unit it used is credited back to today's quota.
+* Fixed: the automatic check that runs after a repair no longer counts against your analyses. One repair costs one repair, not two analyses on top.
+* Fixed: analysing a file from the media library works on sites that are not publicly reachable — local, staging, intranet, or password-protected installs. The file is read in your browser instead of being fetched from the outside.
+* Fixed: choosing a file no longer loses your selection a couple of seconds later, which made "Analyze" report an unsupported format for a file you had clearly selected.
+* Fixed: a repaired file is no longer shown as a failure. When loudness is on target and only silence remains — which the repair deliberately never touches — the result says so instead of showing red.
+* Fixed: a repair that could not be verified no longer leaves the post stuck on "re-analyzing" forever.
+* Fixed: a long filename no longer stretches the AudioLinter panel out of the sidebar.
+* Fixed: repaired WAV files are labelled as WAV instead of MP3, so downloads and the preview player behave.
+* Fixed: files too short to measure are refused with an explanation, instead of being reported as extremely quiet and offered a repair. Loudness needs at least three seconds of audio.
+* Fixed: unsupported formats are rejected when you pick them, not after a full upload.
+* Fixed: a partly uploaded file is refused instead of being measured as if it were complete, so a dropped connection can no longer produce a confident but wrong reading.
+* Security: results sent back to your site are now signed with a key derived from your API key rather than the key itself, so the key no longer travels through the job queue.
 
 = 1.0.31 =
 

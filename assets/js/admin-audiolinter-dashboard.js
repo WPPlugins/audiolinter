@@ -119,6 +119,7 @@ let lastModalRenderSig = null;
   const AudioLinterResolveApiError = window.AudioLinterResolveApiError;
   const AudioLinterResolvePeakDbfs = window.AudioLinterResolvePeakDbfs;
   const AudioLinterEvaluateAnalysisMetrics = window.AudioLinterEvaluateAnalysisMetrics;
+  const AudioLinterStatusPillLabel = window.AudioLinterStatusPillLabel;
   const upsellManager = window.AudioLinterUpsell;
 
   if (
@@ -152,8 +153,10 @@ let lastModalRenderSig = null;
 
     return {
       hasMetrics: evaluation.hasMetrics,
+      status: evaluation.status,
       isGreen: evaluation.status === 'green',
       isLoudnessCompliant: evaluation.isLoudnessCompliant,
+      recommendation: evaluation.recommendation,
       lufs: evaluation.lufs,
       peak: evaluation.peakDbfs,
       deadAir: evaluation.deadAir,
@@ -169,7 +172,7 @@ let lastModalRenderSig = null;
     const audioState = getAudioState(next);
 
     if (audioState.hasMetrics) {
-      next.status = audioState.isGreen ? 'green' : 'red';
+      next.status = audioState.status;
       next.peak = audioState.peak;
       next.peak_dbfs = audioState.peak;
     }
@@ -504,6 +507,9 @@ let lastModalRenderSig = null;
     if (options.clearPending) {
       bodyPayload.clear_pending = true;
     }
+    if (options.fixResult) {
+      bodyPayload.fix_result = options.fixResult;
+    }
 
     const response = await fetch(`${restBaseUrl}audiolinter/v1/save-qc-result`, {
       method: 'POST',
@@ -615,6 +621,15 @@ let lastModalRenderSig = null;
     return payload && typeof payload === 'object' ? payload[String(postId)] || null : null;
   }
 
+  // Seeded from the server-rendered wrapper, then kept current by the usage
+  // snapshot. Reading it from the fetch alone was not enough: refreshUsageCards
+  // only runs *after* an analysis or fix, so on a plain page load the tier was
+  // unknown and the insights panel showed free accounts a repair button that
+  // could only fail.
+  let accountTier = (
+    document.querySelector('[data-audiolinter-tier]')?.getAttribute('data-audiolinter-tier') || ''
+  ).toLowerCase();
+
   function buildUsageCardState(snapshot, cardType) {
     const resetAtRaw = typeof snapshot?.reset_at === 'string' ? snapshot.reset_at : '';
     const resetDate = resetAtRaw ? new Date(resetAtRaw) : null;
@@ -717,6 +732,7 @@ let lastModalRenderSig = null;
       : payload;
 
     if (snapshot && typeof snapshot === 'object') {
+      accountTier = String(snapshot.tier || '').toLowerCase();
       updateUsageCards(snapshot);
     }
   }
@@ -823,9 +839,19 @@ let lastModalRenderSig = null;
 
     await saveResultToWordPress({ status: 'processing' });
 
-    const finalResult = await pollTaskUntilFinished(analyzePayload.task_id);
-    if (!finalResult || finalResult.status !== 'success') {
-      throw new Error(finalResult?.message || 'The re-analysis did not return a valid result.');
+    let finalResult;
+    try {
+      finalResult = await pollTaskUntilFinished(analyzePayload.task_id);
+      if (!finalResult || finalResult.status !== 'success') {
+        throw new Error(finalResult?.message || 'The re-analysis did not return a valid result.');
+      }
+    } catch (error) {
+      // Starting the re-analysis persisted "reanalyzing"; only the successful
+      // save below cleared it. A timeout, a failed job or an exhausted quota
+      // therefore left the post permanently claiming a re-analysis was still
+      // running — visible after a reload, with no path back.
+      await clearReanalyzingStatus(fixedFile);
+      throw error;
     }
 
     const normalizedResult = normalizeInsights(finalResult);
@@ -841,6 +867,34 @@ let lastModalRenderSig = null;
     updateInsightsButton(currentPostId, currentInsights);
     updateTableRow(currentPostId, currentInsights);
     await refreshUsageCards();
+  }
+
+  // The repaired file survives a failed re-analysis; only the transient status
+  // needs putting back. setFixArtifact merges, so resending the file reference
+  // leaves filename, expiry and session id untouched.
+  async function clearReanalyzingStatus(fixedFile) {
+    if (!fixedFile) {
+      return;
+    }
+
+    currentInsights = {
+      ...(currentInsights || {}),
+      fix_status: 'fixed',
+      fixed_file: fixedFile,
+      post_id: currentPostId,
+    };
+
+    try {
+      await saveResultToWordPress(null, {
+        fixResult: {
+          status: 'success',
+          fix_status: 'fixed',
+          fixed_file: fixedFile,
+        },
+      });
+    } catch (_error) {
+      // Best-effort: the in-memory state above already unblocks this tab.
+    }
   }
 
   async function refreshCurrentPostState() {
@@ -1091,10 +1145,10 @@ let lastModalRenderSig = null;
       const lraSeverity = audioState.lraTier === 'high' ? 'bad' : (audioState.lraTier === 'warning' ? 'warning' : '');
       html +=
         '<div class="audiolinter-insights-summary state-' +
-        (audioState.isGreen ? 'green' : 'red') +
+        audioState.status +
         '">' +
         '<span class="audiolinter-insights-pill">' +
-        (audioState.isGreen ? 'Within range' : 'Needs attention') +
+        escapeHtml(AudioLinterStatusPillLabel(audioState.status)) +
         '</span>' +
         '<div class="audiolinter-insights-metrics">' +
         insightsChip('LUFS', audioState.lufs.toFixed(1), lufsBad) +
@@ -1174,6 +1228,17 @@ let lastModalRenderSig = null;
       html += '<div class="audiolinter-fix-status is-fixing">AudioLinter is currently repairing this file in the cloud.</div>';
     } else if (fixState.fixStatus === 'reanalyzing') {
       html += '<div class="audiolinter-fix-status is-reanalyzing">AudioLinter is re-analyzing the repaired file.</div>';
+    } else if (needsFix && accountTier === 'free') {
+      // Offering an action that is certain to fail is worse than not offering
+      // it: the button used to render for everyone and only explained itself
+      // after the click. Say it up front, and give the way out.
+      html +=
+        '<div class="audiolinter-upsell">' +
+        '<span class="audiolinter-upsell__lead">' +
+        '<span class="dashicons dashicons-lock" aria-hidden="true"></span>Repair is a Pro feature</span>' +
+        '<p class="audiolinter-upsell__sub">Normalize loudness automatically and download the repaired file.</p>' +
+        '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--fix" data-audiolinter-upgrade="pro_monthly">Upgrade to Pro</button>' +
+        '</div>';
     } else if (needsFix) {
       html +=
         '<div class="audiolinter-fix-actions">' +

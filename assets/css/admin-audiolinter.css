@@ -410,6 +410,13 @@
 
 .audiolinter-meta-box {
   display: grid;
+  /* Not `auto`: an implicit auto column is floored at the min-content width of
+     its widest item, and `text-overflow: ellipsis` does not reduce that — a
+     long filename in the dropzone chip therefore stretched the whole column to
+     the full text width and pushed every panel out of the 280px sidebar.
+     minmax(0, 1fr) lets items shrink below their min-content size, which is
+     what makes the existing ellipsis and wrapping rules take effect. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -469,7 +476,10 @@
   background: #ecf9f0;
 }
 
-.audiolinter-feedback.state-orange {
+.audiolinter-feedback.state-orange,
+/* "Loudness fixed": AudioLinter is done, the author still has silence to
+   trim. Amber rather than red, because a repaired file is not a failure. */
+.audiolinter-feedback.state-warning {
   border-color: #c96b00;
   background: #fff4e8;
 }
@@ -1276,6 +1286,9 @@
 .audiolinter-insights-summary.state-green {
   border-left-color: #196c58;
 }
+.audiolinter-insights-summary.state-warning {
+  border-left-color: #a86000;
+}
 .audiolinter-insights-summary.state-red {
   border-left-color: #9b291b;
 }
@@ -1301,6 +1314,10 @@
 .audiolinter-insights-summary.state-green .audiolinter-insights-pill {
   color: #196c58;
   background: rgba(25, 108, 88, 0.1);
+}
+.audiolinter-insights-summary.state-warning .audiolinter-insights-pill {
+  color: #a86000;
+  background: rgba(168, 96, 0, 0.12);
 }
 .audiolinter-insights-summary.state-red .audiolinter-insights-pill {
   color: #9b291b;
@@ -1771,7 +1788,8 @@
   border-left-color: var(--al-success);
   background: var(--al-success-soft);
 }
-.audiolinter-meta-box .audiolinter-feedback.state-orange {
+.audiolinter-meta-box .audiolinter-feedback.state-orange,
+.audiolinter-meta-box .audiolinter-feedback.state-warning {
   border-left-color: var(--al-warning);
   background: var(--al-warning-soft);
 }
@@ -1832,6 +1850,38 @@
   background: linear-gradient(90deg, var(--al-accent-deep) 0%, var(--al-accent) 100%);
   transition: width 320ms var(--al-ease);
 }
+/* Cancel sits under the bar, deliberately quiet: it is an escape hatch, not a
+   competing call to action next to the running job. */
+.audiolinter-meta-box .audiolinter-progress__cancel {
+  align-self: flex-end;
+  padding: 3px 10px;
+  border: 1px solid var(--al-line);
+  border-radius: var(--al-radius-md);
+  background: transparent;
+  color: var(--al-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+  transition: color 160ms var(--al-ease), border-color 160ms var(--al-ease);
+}
+.audiolinter-meta-box .audiolinter-progress__cancel:hover:not(:disabled) {
+  border-color: var(--al-danger);
+  color: var(--al-danger);
+}
+.audiolinter-meta-box .audiolinter-progress__cancel:focus-visible {
+  outline: 2px solid var(--al-accent);
+  outline-offset: 2px;
+}
+.audiolinter-meta-box .audiolinter-progress__cancel:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .audiolinter-meta-box .audiolinter-progress__cancel {
+    transition: none;
+  }
+}
 
 /* ----- U1: structured result card (status pill + 2x2 metric chips) -------- */
 .audiolinter-meta-box .audiolinter-result {
@@ -1868,7 +1918,8 @@
   color: var(--al-success);
   background: var(--al-success-soft);
 }
-.audiolinter-meta-box .audiolinter-feedback.state-orange .audiolinter-result__pill {
+.audiolinter-meta-box .audiolinter-feedback.state-orange .audiolinter-result__pill,
+.audiolinter-meta-box .audiolinter-feedback.state-warning .audiolinter-result__pill {
   color: var(--al-warning);
   background: var(--al-warning-soft);
 }
@@ -1956,6 +2007,25 @@
 .audiolinter-meta-box,
 .audiolinter-meta-box .audiolinter-feedback,
 .audiolinter-meta-box .audiolinter-result {
+  min-width: 0;
+  max-width: 100%;
+}
+/* Plain-text messages render straight into the feedback container, and a
+   filename is one long unbreakable token — "Selected from media library:
+   some-very-long-episode-name.wav" pushed the panel content past the sidebar
+   edge and cut it off. The result card children are handled below; this covers
+   everything setFeedback writes. */
+.audiolinter-meta-box .audiolinter-feedback {
+  overflow-wrap: anywhere;
+}
+/* Every level between the grid column and the text has to be allowed to
+   shrink; one `min-width: auto` anywhere in the chain re-introduces the
+   min-content floor and the panel grows again. */
+.audiolinter-meta-box .audiolinter-meta-box-panel,
+.audiolinter-meta-box .audiolinter-dropzone,
+.audiolinter-meta-box .audiolinter-dropzone__inner,
+.audiolinter-meta-box .audiolinter-dropzone__file,
+.audiolinter-meta-box .audiolinter-result__file {
   min-width: 0;
   max-width: 100%;
 }
@@ -2422,26 +2492,110 @@
     margin: 0.5rem 0 0;
 }
 
-/* Permanent upgrade entry point inside the plan card.
-   Sits below the card's own detail line and inherits the card's 6px grid gap,
-   so it reads as the last row of the card rather than an attached banner. The
-   hint is intentionally quieter than the surrounding meta text: this is a way
-   out for people who already decided, not a pitch. */
+/* ----- Upgrade entry points ------------------------------------------------
+   Two surfaces, one visual idea: the accent-soft card used throughout the
+   plugin for "this is available on Pro". Tokens only — the first version of
+   this used raw hex and drifted from the rest of the admin immediately. */
+
+/* Inside the plan card: the last row of the card, not an attached banner.
+   Inherits the card's 6px grid rhythm so it sits with the stat lines above it. */
 .audiolinter-plan-upgrade {
   display: grid;
   gap: 6px;
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   justify-items: start;
 }
 
 .audiolinter-plan-upgrade__hint {
-  color: #7a8188;
+  color: var(--al-ink-soft, #5f564d);
   font-size: 11px;
   line-height: 1.45;
 }
 
 .audiolinter-plan-upgrade__status:not(:empty) {
-  color: #8a2c14;
+  color: var(--al-danger, #9b291b);
   font-size: 11px;
   line-height: 1.45;
+}
+
+/* Inside the insights panel. The metabox variant is compact and centred for a
+   narrow sidebar; here there is room, so it reads left-to-right: lock and
+   headline, the reason underneath, action on the right. Falls back to stacked
+   below 480px. */
+#audiolinterFixContainer .audiolinter-upsell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--al-accent, #b94f22) 35%, var(--al-line, rgba(56, 42, 25, 0.14)));
+  border-radius: var(--al-radius-md, 12px);
+  background: var(--al-accent-soft, rgba(185, 79, 34, 0.1));
+}
+
+#audiolinterFixContainer .audiolinter-upsell__lead {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--al-accent-deep, #853313);
+}
+
+#audiolinterFixContainer .audiolinter-upsell__lead .dashicons {
+  width: 17px;
+  height: 17px;
+  font-size: 17px;
+}
+
+#audiolinterFixContainer .audiolinter-upsell__sub {
+  /* Full-width row of its own: the headline and the action stay on one line,
+     the explanation sits beneath both rather than squeezing between them. */
+  flex: 1 0 100%;
+  order: 3;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--al-ink-soft, #5f564d);
+}
+
+#audiolinterFixContainer .audiolinter-upsell .audiolinter-action-btn {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+  background: var(--al-accent, #b94f22);
+  transition: background 150ms var(--al-ease, ease), transform 150ms var(--al-ease, ease);
+}
+
+#audiolinterFixContainer .audiolinter-upsell .audiolinter-action-btn:hover {
+  background: var(--al-accent-deep, #853313);
+}
+
+#audiolinterFixContainer .audiolinter-upsell .audiolinter-action-btn:active {
+  transform: translateY(1px);
+}
+
+#audiolinterFixContainer .audiolinter-upsell .audiolinter-action-btn:focus-visible {
+  outline: 2px solid var(--al-accent-deep, #853313);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  #audiolinterFixContainer .audiolinter-upsell {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #audiolinterFixContainer .audiolinter-upsell .audiolinter-action-btn {
+    transition: none;
+  }
 }
