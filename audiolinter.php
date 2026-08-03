@@ -3,10 +3,10 @@
 // phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
 
 /**
- * Plugin Name: AudioLinter
+ * Plugin Name: AudioLinter – Podcast Loudness Check & Audio Normalization
  * Plugin URI: https://audiolinter.com
- * Description: Audio quality control inside the post editor.
- * Version: 1.0.32
+ * Description: Check podcast loudness (LUFS) and normalize audio to broadcast targets — inside the WordPress editor.
+ * Version: 1.0.33
  * Author: SchweizerleLab
  * Text Domain: audiolinter
  * Domain Path: /languages
@@ -30,7 +30,7 @@ class_alias(\AudioLinter\Api\RestApi::class, 'AudioLinter_REST_API');
 class_alias(\AudioLinter\Services\UploadService::class, 'AudioLinter_Upload_Service');
 class_alias(\AudioLinter\Admin\AdminUi::class, 'AudioLinter_Admin_UI');
 
-const AUDIOLINTER_VERSION = '1.0.32';
+const AUDIOLINTER_VERSION = '1.0.33';
 const AUDIOLINTER_OPTION_ACTIVE_POST_TYPES = 'audiolinter_active_post_types';
 const AUDIOLINTER_OPTION_BACKEND_URL = 'audiolinter_backend_url';
 const AUDIOLINTER_OPTION_AUTO_ANALYZE = 'audiolinter_auto_analyze';

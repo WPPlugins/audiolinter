@@ -1,14 +1,14 @@
-=== AudioLinter ===
+=== AudioLinter – Podcast Loudness Check & Audio Normalization ===
 Contributors: schweizerle
-Tags: audio, podcast, loudness, quality-control, media
+Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.32
+Stable tag: 1.0.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Automated audio QC and loudness checks inside the WordPress editor.
+Check podcast loudness (LUFS) and normalize audio to broadcast targets — inside the WordPress editor.
 
 == Description ==
 
@@ -101,6 +101,10 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.33 =
+
+* Fixed: a result you just produced is no longer relabelled "Previous result" a few seconds later while showing the very same numbers.
 
 = 1.0.32 =
 

@@ -214,6 +214,27 @@
   let fixedSavedToLibrary = false;
   let lastRenderedMetrics = null;
 
+  // Identity of a result, independent of how it is labelled. The background
+  // poll re-renders the panel every 5 seconds with the caption "Previous
+  // result"; without this, a freshly finished analysis was relabelled as an old
+  // one five seconds later while showing the very same numbers. The caption is
+  // part of the render key, so the changed caption alone forced the repaint.
+  const metricsIdentity = (metrics) => {
+    if (!metrics || typeof metrics !== "object") {
+      return "";
+    }
+    const num = (value) =>
+      typeof value === "number" && isFinite(value) ? value.toFixed(2) : "NA";
+    return [
+      num(metrics.lufs),
+      num(typeof metrics.peak === "number" ? metrics.peak : metrics.peak_dbfs),
+      num(metrics.duration_seconds),
+      metrics.dead_air_incidents === undefined
+        ? "NA"
+        : String(metrics.dead_air_incidents),
+    ].join("|");
+  };
+
   const buildFixedDownloadUrl = (fixedFile) => {
     if (!fixedFile) {
       return "";
@@ -1084,7 +1105,21 @@
       return;
     }
 
-    if (!renderResultCard(data, { caption: "Previous result", filename: lastAnalyzedFilename })) {
+    // The result on screen may already be this one — repainting would only swap
+    // "Just analyzed" for "Previous result" and call a fresh reading old.
+    const identity = metricsIdentity(data);
+    const alreadyOnScreen =
+      Boolean(lastRenderedMetrics) &&
+      identity !== "" &&
+      identity === metricsIdentity(lastRenderedMetrics);
+
+    if (
+      !alreadyOnScreen &&
+      !renderResultCard(data, {
+        caption: "Previous result",
+        filename: lastAnalyzedFilename,
+      })
+    ) {
       const feedback = AudioLinterBuildAnalysisFeedback(data, {
         heading: "Previous analysis result",
       });
