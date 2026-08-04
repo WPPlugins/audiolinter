@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.33
+Stable tag: 1.0.34
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,12 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.34 =
+
+* Fixed: clicking Repair on a post that has no analysis to repair now explains that you need to run the analysis first, instead of showing a technical validation error.
+* Fixed: background status refreshes no longer overlap on slow connections, so a finished result can no longer briefly flicker back to "processing".
+* Security: additional output escaping in the admin panel and sanitising of the repaired-file download name, as defence-in-depth. No change to how the plugin behaves for you.
 
 = 1.0.33 =
 

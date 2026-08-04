@@ -78,34 +78,6 @@ class ApiClient
         $this->apiKey = is_string($apiKey) ? trim($apiKey) : '';
     }
 
-    /**
-     * Stoesst einen Audio-Fix fuer ein Anhangsobjekt im Backend an.
-     *
-     * @param int $attachment_id Die WordPress-Anhangs-ID der zu verarbeitenden Audiodatei.
-     *
-     * @return array|\WP_Error Dekodierte Backend-Antwort oder ein Fehlerobjekt.
-     */
-    public function triggerAudioFix(int $attachment_id)
-    {
-        if ($attachment_id <= 0) {
-            return new \WP_Error(
-                'audiolinter_invalid_attachment_id',
-                'Die uebergebene Attachment-ID ist ungueltig.'
-            );
-        }
-
-        $payload = array(
-            'attachment_id' => $attachment_id,
-        );
-
-        return $this->makeRequest(
-            '/api/v1/fix',
-            array(
-                'method' => 'POST',
-                'body' => wp_json_encode($payload),
-            )
-        );
-    }
 
     /**
      * Startet einen storage-basierten Audio-Fix anhand einer Upload-Session.

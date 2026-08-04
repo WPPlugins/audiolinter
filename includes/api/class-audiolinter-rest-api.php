@@ -657,22 +657,18 @@ class RestApi
                 is_string($webhookConfig['token']) ? $webhookConfig['token'] : ''
             );
         } else {
-            if ($attachmentId <= 0) {
-                $storedAudioFile = $this->dataManager->getAudioFile($postId);
-
-                if (is_string($storedAudioFile) && $storedAudioFile !== '') {
-                    $attachmentId = (int) attachment_url_to_postid($storedAudioFile);
-                }
-            }
-
-            if ($attachmentId <= 0) {
-                wp_send_json_error(
-                    array('message' => 'Es ist keine gueltige Audio-Datei fuer den Fix verfuegbar.'),
-                    400
-                );
-            }
-
-            $result = $this->apiClient->triggerAudioFix($attachmentId);
+            // Without an upload session there is nothing in cloud storage to
+            // repair. This used to fall back to POST /api/v1/fix with just an
+            // attachment id — a route from before storage uploads existed,
+            // which now answers 422 with a field-validation list. The user saw
+            // a technical error instead of being told what to do.
+            wp_send_json_error(
+                array(
+                    'message' => 'Für diesen Beitrag liegt keine aktuelle Analyse vor. '
+                        . 'Bitte analysiere die Datei erneut und starte den Fix danach.',
+                ),
+                409
+            );
         }
 
         if (is_wp_error($result)) {
@@ -703,11 +699,11 @@ class RestApi
             );
         }
 
+        // Reaching here means an upload session existed — the branch above is
+        // the only other way out, and it returns.
         $result['post_id'] = $postId;
         $result['attachment_id'] = $attachmentId;
-        if ($uploadSessionId !== '') {
-            $result['upload_session_id'] = $uploadSessionId;
-        }
+        $result['upload_session_id'] = $uploadSessionId;
 
         wp_send_json_success($result);
     }
@@ -1263,6 +1259,13 @@ class RestApi
         $filename = $hasFilename
             ? $result['filename']
             : 'audiolinter-fixed.mp3';
+        // The filename comes from the backend response. Strip path separators
+        // and quotes so it cannot break out of the quoted Content-Disposition
+        // parameter (F-6); sanitize_file_name also removes control characters.
+        $filename = sanitize_file_name($filename);
+        if ($filename === '') {
+            $filename = 'audiolinter-fixed.mp3';
+        }
 
         nocache_headers();
         header('Content-Type: ' . $contentType);

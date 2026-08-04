@@ -40,30 +40,39 @@
       label = "Failed";
       color = "#ba1a1a";
     }
-    const dashboardUrl = 'admin.php?page=audiolinter-dashboard&open_insights=' + postId;
+    // postId originates from a data attribute; coerce to a number so it cannot
+    // carry a quote that would break out of the href attribute (F-5).
+    const dashboardUrl =
+      'admin.php?page=audiolinter-dashboard&open_insights=' + (Number(postId) || 0);
     return {
         state,
         html: `<a href="${dashboardUrl}" style="text-decoration:none; color:inherit; font-weight:600;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${color};"></span>${label}</a>`,
     };
   };
 
+  let pollInFlight = false;
   setInterval(async () => {
+    // Skip a tick if the previous request is still outstanding, so a response
+    // slower than the 5s interval cannot overlap with — and be overwritten by —
+    // a later one (F-10).
+    if (pollInFlight) {
+      return;
+    }
     const trackedCells = document.querySelectorAll('.audiolinter-table-cell[data-post-id]');
     if (trackedCells.length === 0) {
       return;
     }
-
-    const ids = Array.from(new Set(Array.from(trackedCells)
-      .map((cell) => cell.getAttribute("data-post-id"))
-      .filter(Boolean)
-    ))
-      .join(",");
-
-    if (!ids) {
-      return;
-    }
-
+    pollInFlight = true;
     try {
+      const ids = Array.from(new Set(Array.from(trackedCells)
+        .map((cell) => cell.getAttribute("data-post-id"))
+        .filter(Boolean)
+      )).join(",");
+
+      if (!ids) {
+        return;
+      }
+
       const response = await fetch(window.AudioLinterBuildRestRoute(restBaseUrl, `audiolinter/v1/bulk-status?ids=${encodeURIComponent(ids)}`), {
         method: "GET",
         headers: {
@@ -100,6 +109,8 @@
       });
     } catch (_error) {
       // Best-effort refresh; ignore transient polling errors.
+    } finally {
+      pollInFlight = false;
     }
   }, 5000);
 })();

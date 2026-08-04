@@ -469,14 +469,14 @@
               <p class="audiolinter-upsell-message">${escapeHtml(message)}</p>
               <div class="audiolinter-upsell-actions-container">
                 <div class="audiolinter-upsell-buttons">
-                  <button type="button" class="button button-primary audiolinter-upsell-trigger-monthly">${buttonLabel}</button>
+                  <button type="button" class="button button-primary audiolinter-upsell-trigger-monthly">${escapeHtml(buttonLabel)}</button>
                   ${this.upgradeOptions.yearlyUrl ? '<button type="button" class="button button-secondary audiolinter-upsell-trigger-yearly">Save with yearly</button>' : ''}
                   ${this.upgradeOptions.enterpriseUrl ? '<button type="button" class="button audiolinter-upsell-trigger-enterprise">Enterprise</button>' : ''}
                 </div>
                 <div class="audiolinter-upsell-links">
-                  <a class="audiolinter-upsell-fallback-link-monthly" href="${monthlyHref}" ${monthlyTargetAttrs}>Open monthly checkout</a>
-                  ${this.upgradeOptions.yearlyUrl ? `<a class="audiolinter-upsell-fallback-link-yearly" href="${yearlyHref}" ${yearlyTargetAttrs}>Open yearly checkout</a>` : ''}
-                  ${this.upgradeOptions.enterpriseUrl ? `<a class="audiolinter-upsell-fallback-link-enterprise" href="${enterpriseHref}" ${enterpriseTargetAttrs}>Contact enterprise sales</a>` : ''}
+                  <a class="audiolinter-upsell-fallback-link-monthly" href="${escapeHtml(monthlyHref)}" ${monthlyTargetAttrs}>Open monthly checkout</a>
+                  ${this.upgradeOptions.yearlyUrl ? `<a class="audiolinter-upsell-fallback-link-yearly" href="${escapeHtml(yearlyHref)}" ${yearlyTargetAttrs}>Open yearly checkout</a>` : ''}
+                  ${this.upgradeOptions.enterpriseUrl ? `<a class="audiolinter-upsell-fallback-link-enterprise" href="${escapeHtml(enterpriseHref)}" ${enterpriseTargetAttrs}>Contact enterprise sales</a>` : ''}
                 </div>
               </div>
             </div>

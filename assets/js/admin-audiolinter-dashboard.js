@@ -26,6 +26,10 @@ let dashboardProcessingMessage = '';
 // the chart / fix box / <audio> every tick (which reset playback to 0:00 and
 // flickered the table).
 let lastModalRenderSig = null;
+// Guards against overlapping background polls: if a bulk-status request runs
+// longer than the 5s interval, the next tick is skipped instead of racing it,
+// so a slower earlier response cannot overwrite a newer one (F-10).
+let dashboardPollInFlight = false;
 
 (function () {
   const config = window.audiolinterData || {};
@@ -1518,7 +1522,7 @@ let lastModalRenderSig = null;
   }
 
   async function pollDashboardStatus() {
-    if (isDashboardProcessing) {
+    if (isDashboardProcessing || dashboardPollInFlight) {
       return;
     }
 
@@ -1539,6 +1543,7 @@ let lastModalRenderSig = null;
       return;
     }
 
+    dashboardPollInFlight = true;
     try {
       const response = await fetch(buildRestRoute(restBaseUrl, `audiolinter/v1/bulk-status?ids=${encodeURIComponent(ids)}`), {
         method: 'GET',
@@ -1602,6 +1607,8 @@ let lastModalRenderSig = null;
       });
     } catch (_error) {
       // Best-effort refresh; ignore transient polling errors.
+    } finally {
+      dashboardPollInFlight = false;
     }
   }
 
