@@ -2619,3 +2619,12 @@
     color: #646970;
     font-size: 12px;
 }
+
+/* A pointer to the free browser check, under the target setting. Deliberately
+   quiet: it is useful information, not a sales banner, and the audience reacts
+   badly to being sold to inside a tool they already paid for. */
+.audiolinter-setting-aside {
+    margin: 8px 0 0;
+    color: #646970;
+    font-size: 12px;
+}

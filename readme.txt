@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.35
+Stable tag: 1.0.36
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,17 @@ Key benefits:
 * Silence Detection to catch Dead Air and playback interruptions
 * Clear pass/fail feedback for loudness, peaks, and silent sections
 * Optional repair workflows for plans that include audio fixing
+
+= Try it before you install =
+
+You can check a file without installing anything: the free loudness check at
+https://audiolinter.com/tools/loudness-check measures an episode against Apple
+Podcasts, Spotify, YouTube or EBU R128 — inside your own browser tab. Nothing is
+uploaded, no account is needed, and it is the same EBU R128 / ITU-R BS.1770-4
+calculation this plugin uses.
+
+The plugin adds what a browser tab cannot: repair, handling many files, and the
+result stored on the post so the next editor sees it.
 
 AudioLinter uses an external service to process audio.
 
@@ -101,6 +112,10 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.36 =
+
+* New: the settings screen now points at the free browser check on audiolinter.com, for files that are not in WordPress.
 
 = 1.0.35 =
 

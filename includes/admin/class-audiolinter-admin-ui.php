@@ -1182,6 +1182,17 @@ class AdminUi
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
+                                <p class="audiolinter-setting-aside">
+                                    <?php
+                                    printf(
+                                        /* translators: %s: link to the free browser-based loudness check. */
+                                        esc_html__('Need to check a file that is not in WordPress? %s measures against the same targets, in your browser.', 'audiolinter'),
+                                        '<a href="https://audiolinter.com/tools/loudness-check" target="_blank" rel="noopener noreferrer">'
+                                        . esc_html__('The free check on audiolinter.com', 'audiolinter')
+                                        . '</a>'
+                                    );
+                                    ?>
+                                </p>
                             </div>
 
                             <div class="audiolinter-setting-field audiolinter-consent-field<?php echo $legalConsent ? '' : ' audiolinter-consent-field--required'; ?>">
