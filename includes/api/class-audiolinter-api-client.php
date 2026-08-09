@@ -87,7 +87,8 @@ class ApiClient
     public function startAudioFixFromUploadSession(
         string $uploadSessionId,
         string $webhookUrl,
-        string $webhookToken
+        string $webhookToken,
+        string $target = ''
     ) {
         $uploadSessionId = trim($uploadSessionId);
         if ($uploadSessionId === '') {
@@ -108,6 +109,9 @@ class ApiClient
                         'webhook_url' => $webhookUrl,
                         'webhook_token' => $webhookToken,
                         'webhook_signature_version' => self::WEBHOOK_SIGNATURE_VERSION,
+                        // Empty means "site default": an older backend ignores
+                        // the field, and a newer one resolves it itself.
+                        'target' => $target,
                     )
                 ),
             )

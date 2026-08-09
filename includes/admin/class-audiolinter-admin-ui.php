@@ -91,6 +91,16 @@ class AdminUi
 
         register_setting(
             'audiolinter_settings_group',
+            AUDIOLINTER_OPTION_TARGET,
+            array(
+                'type' => 'string',
+                'sanitize_callback' => array($this->dataManager, 'sanitizeTarget'),
+                'default' => 'apple',
+            )
+        );
+
+        register_setting(
+            'audiolinter_settings_group',
             AUDIOLINTER_OPTION_API_KEY,
             array(
                 'type' => 'string',
@@ -799,6 +809,8 @@ class AdminUi
         $activePostTypes = $this->dataManager->getActivePostTypes();
         $backendUrl = $this->dataManager->getBackendUrl();
         $autoAnalyze = $this->dataManager->getAutoAnalyze();
+        $availableTargets = $this->dataManager->getAvailableTargets();
+        $defaultTarget = $this->dataManager->getDefaultTargetName();
         $webhookToken = $this->dataManager->getWebhookToken();
         $apiKey = $this->dataManager->getApiKey();
         $legalConsent = $this->dataManager->getLegalConsent();
@@ -1131,6 +1143,45 @@ class AdminUi
                                         />
                                     </span>
                                 </label>
+                            </div>
+
+                            <div class="audiolinter-setting-field">
+                                <div class="audiolinter-toggle-row">
+                                    <span class="audiolinter-toggle-copy">
+                                        <strong><?php echo esc_html__('Publication target', 'audiolinter'); ?></strong>
+                                        <span>
+                                            <?php
+                                            echo esc_html__(
+                                                'Which platform this site publishes to. It decides the loudness a file is judged against and repaired to. Individual posts can be set differently.',
+                                                'audiolinter'
+                                            );
+                                            ?>
+                                        </span>
+                                    </span>
+                                    <label class="screen-reader-text" for="audiolinter-target">
+                                        <?php echo esc_html__('Publication target', 'audiolinter'); ?>
+                                    </label>
+                                    <select
+                                        id="audiolinter-target"
+                                        name="<?php echo esc_attr(AUDIOLINTER_OPTION_TARGET); ?>"
+                                    >
+                                        <?php foreach ($availableTargets as $targetKey => $targetSpec) : ?>
+                                            <option
+                                                value="<?php echo esc_attr($targetKey); ?>"
+                                                <?php selected($defaultTarget, $targetKey); ?>
+                                            >
+                                                <?php
+                                                printf(
+                                                    /* translators: 1: platform name, 2: loudness target in LUFS. */
+                                                    esc_html__('%1$s — %2$s LUFS', 'audiolinter'),
+                                                    esc_html($targetSpec['label']),
+                                                    esc_html(number_format((float) $targetSpec['lufs'], 0))
+                                                );
+                                                ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
                             </div>
 
                             <div class="audiolinter-setting-field audiolinter-consent-field<?php echo $legalConsent ? '' : ' audiolinter-consent-field--required'; ?>">
@@ -1751,10 +1802,11 @@ class AdminUi
     /**
      * Liefert die fuer JS benoetigten Analyse-Zielwerte.
      *
-     * upgradeOptions und analysisTargets sind verschachtelte Arrays, canUpgrade
-     * ist ein Capability-Flag, der Rest sind Strings — daher der breite Wert-Typ.
+     * upgradeOptions und analysisTargets sind verschachtelte Arrays, targets ist
+     * eine Tabelle davon, canUpgrade ist ein Capability-Flag, der Rest sind
+     * Strings — daher der breite Wert-Typ.
      *
-     * @return array<string, array<string, float|string>|bool|string>
+     * @return array<string, array<string, array<string, float|string>|float|string>|bool|string>
      */
     private function getCoreScriptData(): array
     {
@@ -1768,7 +1820,25 @@ class AdminUi
             'canUpgrade' => current_user_can('manage_options'),
             'supportUrl' => $this->dataManager->getSupportUrl(),
             'analysisTargets' => $this->dataManager->getAnalysisTargets(),
+            // Keyed by target name, so a screen that names a per-file override
+            // resolves the same thresholds the server used.
+            'targets' => $this->targetThresholdTable(),
         );
+    }
+
+    /**
+     * Liefert die Schwellenwerte aller Ziele, nach Zielnamen indiziert.
+     *
+     * @return array<string, array<string, float|string>>
+     */
+    private function targetThresholdTable(): array
+    {
+        $table = array();
+        foreach (array_keys($this->dataManager->getAvailableTargets()) as $name) {
+            $table[$name] = $this->dataManager->getAnalysisTargets($name);
+        }
+
+        return $table;
     }
 
     /**
@@ -1804,6 +1874,11 @@ class AdminUi
         if (is_array($qcData) && isset($qcData['status']) && $qcData['status'] === 'processing') {
             $qcData = false;
         }
+
+        // Which numbers this post is judged against. The server renders the
+        // first result card and the editor JS renders every one after it, so
+        // both read this same name.
+        $postTarget = $this->dataManager->getTargetForPost((int) $post->ID);
 
         $pendingTask = $this->dataManager->getPendingTask((int) $post->ID);
         $uploadLimitLabel = size_format($this->dataManager->getUploadMaxFileSizeBytes(), 1);
@@ -1868,12 +1943,12 @@ class AdminUi
             $dead_air = isset($qcData['dead_air_incidents']) ? (int) $qcData['dead_air_incidents'] : 0;
             $duration = isset($qcData['duration_seconds']) ? (float) $qcData['duration_seconds'] : null;
             $lra = isset($qcData['lra']) && is_numeric($qcData['lra']) ? (float) $qcData['lra'] : null;
-            $recommendation = $this->dataManager->getQcRecommendation($qcData);
+            $recommendation = $this->dataManager->getQcRecommendation($qcData, $postTarget);
 
             // Server-render the same result card the JS produces (status pill +
             // 2x2 metric chips + recommendation) so the first paint matches the
             // live render exactly — no flash when the editor JS reconciles.
-            $targets = $this->dataManager->getAnalysisTargets();
+            $targets = $this->dataManager->getAnalysisTargets($postTarget);
             $lufsBad = !($lufs >= $targets['target_lufs_min'] && $lufs <= $targets['target_lufs_max']);
             $peakBad = ($peakDbfs !== null && $peakDbfs > $targets['target_peak_max']);
             $deadBad = ($dead_air > 0);
@@ -1938,8 +2013,39 @@ class AdminUi
             data-has-upload-session="<?php echo esc_attr($hasUploadSession ? '1' : '0'); ?>"
             data-fixed-file="<?php echo esc_attr($restoredFixedFile); ?>"
             data-fixed-filename="<?php echo esc_attr($restoredFixedFilename); ?>"
+            data-audiolinter-target="<?php echo esc_attr($postTarget); ?>"
         >
             <div class="audiolinter-meta-box-panel">
+                <p class="audiolinter-target-row">
+                    <label for="audiolinter-post-target">
+                        <?php echo esc_html__('Target', 'audiolinter'); ?>
+                    </label>
+                    <select id="audiolinter-post-target" data-audiolinter-post-target>
+                        <?php foreach ($this->dataManager->getAvailableTargets() as $targetKey => $targetSpec) : ?>
+                            <option
+                                value="<?php echo esc_attr($targetKey); ?>"
+                                <?php selected($postTarget, $targetKey); ?>
+                            >
+                                <?php
+                                printf(
+                                    /* translators: 1: platform name, 2: loudness target in LUFS. */
+                                    esc_html__('%1$s — %2$s LUFS', 'audiolinter'),
+                                    esc_html($targetSpec['label']),
+                                    esc_html(number_format((float) $targetSpec['lufs'], 0))
+                                );
+                                ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <span class="audiolinter-target-row__hint">
+                        <?php
+                        echo esc_html__(
+                            'Applies to this post. Everything else follows the site setting.',
+                            'audiolinter'
+                        );
+                        ?>
+                    </span>
+                </p>
                 <div class="audiolinter-dropzone" data-audiolinter-dropzone>
                     <input
                         id="audiolinter-audio-file"

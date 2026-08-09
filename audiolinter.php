@@ -6,7 +6,7 @@
  * Plugin Name: AudioLinter – Podcast Loudness Check & Audio Normalization
  * Plugin URI: https://audiolinter.com
  * Description: Check podcast loudness (LUFS) and normalize audio to broadcast targets — inside the WordPress editor.
- * Version: 1.0.34
+ * Version: 1.0.35
  * Author: SchweizerleLab
  * Text Domain: audiolinter
  * Domain Path: /languages
@@ -30,10 +30,13 @@ class_alias(\AudioLinter\Api\RestApi::class, 'AudioLinter_REST_API');
 class_alias(\AudioLinter\Services\UploadService::class, 'AudioLinter_Upload_Service');
 class_alias(\AudioLinter\Admin\AdminUi::class, 'AudioLinter_Admin_UI');
 
-const AUDIOLINTER_VERSION = '1.0.34';
+const AUDIOLINTER_VERSION = '1.0.35';
 const AUDIOLINTER_OPTION_ACTIVE_POST_TYPES = 'audiolinter_active_post_types';
 const AUDIOLINTER_OPTION_BACKEND_URL = 'audiolinter_backend_url';
 const AUDIOLINTER_OPTION_AUTO_ANALYZE = 'audiolinter_auto_analyze';
+// Which platform this site publishes to; decides the loudness the check
+// judges against and the fix renders to.
+const AUDIOLINTER_OPTION_TARGET = 'audiolinter_target';
 const AUDIOLINTER_OPTION_WEBHOOK_TOKEN = 'audiolinter_webhook_token';
 const AUDIOLINTER_OPTION_API_KEY = 'audiolinter_api_key';
 const AUDIOLINTER_OPTION_LEGAL_CONSENT = 'audiolinter_legal_consent';
@@ -45,6 +48,9 @@ const AUDIOLINTER_OPTION_SUPPORT_URL = 'audiolinter_support_url';
 const AUDIOLINTER_OPTION_PENDING_TASK_ID = 'audiolinter_pending_task_id';
 const AUDIOLINTER_OPTION_PENDING_ACTION = 'audiolinter_pending_action';
 const AUDIOLINTER_OPTION_PENDING_POST_ID = 'audiolinter_pending_post_id';
+// Per-post override of the site target, for the episode that goes somewhere
+// else than the rest.
+const AUDIOLINTER_META_KEY_TARGET = '_audiolinter_target';
 const AUDIOLINTER_META_KEY_QC_RESULT = '_audiolinter_qc_result';
 const AUDIOLINTER_META_KEY_PENDING_TASK_ID = '_audiolinter_pending_task_id';
 const AUDIOLINTER_META_KEY_PENDING_ACTION = '_audiolinter_pending_action';

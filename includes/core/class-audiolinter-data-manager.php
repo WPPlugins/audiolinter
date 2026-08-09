@@ -12,10 +12,26 @@ defined( 'ABSPATH' ) || exit;
  */
 class DataManager
 {
-    private const TARGET_LUFS = -16.0;
-    private const TARGET_LUFS_MIN = -16.5;
-    private const TARGET_LUFS_MAX = -15.5;
     private const TARGET_PEAK_MAX = -1.0;
+
+    /**
+     * Publication targets, mirroring the backend's app/core/loudness_targets.py
+     * and the website's free check. The numbers are the platforms' published
+     * delivery specifications; the -1 dBTP ceiling is the same everywhere
+     * because it exists to survive the lossy re-encode every platform does.
+     *
+     * The acceptance band is half a LU either side, which is what the fix has
+     * always aimed for.
+     */
+    private const TARGETS = array(
+        'apple' => array('label' => 'Apple Podcasts', 'lufs' => -16.0),
+        'spotify' => array('label' => 'Spotify', 'lufs' => -14.0),
+        'youtube' => array('label' => 'YouTube', 'lufs' => -14.0),
+        'ebu_r128' => array('label' => 'EBU R128 (broadcast)', 'lufs' => -23.0),
+    );
+
+    private const DEFAULT_TARGET = 'apple';
+    private const TARGET_TOLERANCE_LU = 0.5;
 
     // Loudness Range (LRA, in LU) is informational only — it does not affect
     // the green/red QC status, since the cloud fix does not correct it and
@@ -67,7 +83,11 @@ class DataManager
             return false;
         }
 
-        $normalized = $this->normalizeQcResult($meta);
+        // Judge against the post's own target. Without this the status pill
+        // was computed against the site default while the recommendation next
+        // to it followed the post — a file could read "within the target
+        // range" under a pill saying it needed attention.
+        $normalized = $this->normalizeQcResult($meta, $this->getTargetForPost($post_id));
 
         if (!isset($normalized['status']) || $normalized['status'] === '') {
             return false;
@@ -79,18 +99,105 @@ class DataManager
     /**
      * Liefert die im Plugin verwendeten Analyse-Zielwerte.
      *
-     * @return array<string, float>
+     * Name und Label sind Strings, die Schwellen Fliesskommazahlen.
+     *
+     * @return array<string, float|string>
      */
-    public function getAnalysisTargets(): array
+    public function getAnalysisTargets(string $target = ''): array
     {
+        $name = $this->resolveTargetName($target);
+        $lufs = self::TARGETS[$name]['lufs'];
+
         return array(
-            'target_lufs' => self::TARGET_LUFS,
-            'target_lufs_min' => self::TARGET_LUFS_MIN,
-            'target_lufs_max' => self::TARGET_LUFS_MAX,
+            'target_name' => $name,
+            'target_label' => self::TARGETS[$name]['label'],
+            'target_lufs' => $lufs,
+            'target_lufs_min' => $lufs - self::TARGET_TOLERANCE_LU,
+            'target_lufs_max' => $lufs + self::TARGET_TOLERANCE_LU,
             'target_peak_max' => self::TARGET_PEAK_MAX,
             'target_lra_good_max' => self::LRA_GOOD_MAX,
             'target_lra_high_min' => self::LRA_HIGH_MIN,
         );
+    }
+
+    /**
+     * Liefert alle waehlbaren Ziele fuer die Oberflaeche.
+     *
+     * @return array<string, array{label: string, lufs: float}>
+     */
+    public function getAvailableTargets(): array
+    {
+        return self::TARGETS;
+    }
+
+    /**
+     * Liefert das site-weite Standardziel.
+     */
+    public function getDefaultTargetName(): string
+    {
+        return $this->resolveTargetName(
+            (string) get_option(AUDIOLINTER_OPTION_TARGET, self::DEFAULT_TARGET)
+        );
+    }
+
+    /**
+     * Liefert das Ziel eines Beitrags: Override, sonst Site-Standard.
+     *
+     * Der Override haengt am Beitrag, nicht am Anhang: der Beitrag ist das,
+     * was veroeffentlicht wird, und die eine Datei daran kann sich noch
+     * aendern.
+     */
+    public function getTargetForPost(int $postId): string
+    {
+        if ($postId > 0) {
+            $override = get_post_meta($postId, AUDIOLINTER_META_KEY_TARGET, true);
+            if (is_string($override) && isset(self::TARGETS[$override])) {
+                return $override;
+            }
+        }
+
+        return $this->getDefaultTargetName();
+    }
+
+    /**
+     * Speichert oder loescht den Ziel-Override eines Beitrags.
+     *
+     * Ein leerer Wert entfernt den Override, damit der Beitrag wieder dem
+     * Site-Standard folgt statt ihn stillschweigend einzufrieren.
+     */
+    public function setTargetForPost(int $postId, string $target): void
+    {
+        if ($postId <= 0) {
+            return;
+        }
+
+        $trimmed = trim($target);
+        if ($trimmed === '' || !isset(self::TARGETS[$trimmed])) {
+            delete_post_meta($postId, AUDIOLINTER_META_KEY_TARGET);
+            return;
+        }
+
+        update_post_meta($postId, AUDIOLINTER_META_KEY_TARGET, $trimmed);
+    }
+
+    /**
+     * Bereinigt einen Zielnamen aus einem Formular oder einer Anfrage.
+     *
+     * @param mixed $input Der uebergebene Einstellungswert.
+     */
+    public function sanitizeTarget($input): string
+    {
+        return $this->resolveTargetName(is_string($input) ? $input : '');
+    }
+
+    /**
+     * Loest einen Zielnamen auf; Unbekanntes faellt auf den Standard zurueck.
+     */
+    private function resolveTargetName(string $target): string
+    {
+        $key = strtolower(str_replace('-', '_', trim($target)));
+
+        return isset(self::TARGETS[$key]) ? $key : self::DEFAULT_TARGET;
     }
 
     /**
@@ -121,7 +228,7 @@ class DataManager
      *
      * @return array<string, mixed>
      */
-    public function normalizeQcResult(array $meta): array
+    public function normalizeQcResult(array $meta, string $target = ''): array
     {
         $status = isset($meta['status']) ? (string) $meta['status'] : '';
 
@@ -165,7 +272,8 @@ class DataManager
                 'lufs' => $lufs,
                 'peak_dbfs' => $peakDbfs,
                 'dead_air_incidents' => $deadAir,
-            )
+            ),
+            $target
         );
 
         if ($duration !== null) {
@@ -180,7 +288,7 @@ class DataManager
      *
      * @param array<string, mixed> $metrics Normalisierte Analysemetriken.
      */
-    public function evaluateQcResultStatus(array $metrics): string
+    public function evaluateQcResultStatus(array $metrics, string $target = ''): string
     {
         $lufs = isset($metrics['lufs']) && is_numeric($metrics['lufs'])
             ? (float) $metrics['lufs']
@@ -196,8 +304,10 @@ class DataManager
             return 'red';
         }
 
-        $isWithinTargetRange = $lufs >= self::TARGET_LUFS_MIN && $lufs <= self::TARGET_LUFS_MAX;
-        if (!$isWithinTargetRange || $peakDbfs > self::TARGET_PEAK_MAX) {
+        $targets = $this->getAnalysisTargets($target);
+        $isWithinTargetRange = $lufs >= $targets['target_lufs_min']
+            && $lufs <= $targets['target_lufs_max'];
+        if (!$isWithinTargetRange || $peakDbfs > $targets['target_peak_max']) {
             return 'red';
         }
 
@@ -216,7 +326,7 @@ class DataManager
      *
      * @param array<string, mixed> $metrics Normalisierte Analysemetriken.
      */
-    public function getQcRecommendation(array $metrics): string
+    public function getQcRecommendation(array $metrics, string $target = ''): string
     {
         $lufs = isset($metrics['lufs']) && is_numeric($metrics['lufs'])
             ? (float) $metrics['lufs']
@@ -226,11 +336,12 @@ class DataManager
             return __('Analysis metrics are unavailable.', 'audiolinter');
         }
 
-        if ($lufs >= self::TARGET_LUFS_MIN && $lufs <= self::TARGET_LUFS_MAX) {
+        $targets = $this->getAnalysisTargets($target);
+        if ($lufs >= $targets['target_lufs_min'] && $lufs <= $targets['target_lufs_max']) {
             // In the warning state the loudness sentence alone would read as
             // an all-clear next to an amber pill — name the one thing still
             // open instead.
-            if ($this->evaluateQcResultStatus($metrics) === 'warning') {
+            if ($this->evaluateQcResultStatus($metrics, $target) === 'warning') {
                 $deadAir = isset($metrics['dead_air_incidents']) && is_numeric($metrics['dead_air_incidents'])
                     ? (int) $metrics['dead_air_incidents']
                     : 0;
@@ -247,7 +358,7 @@ class DataManager
             return __('Your post is within the target range.', 'audiolinter');
         }
 
-        $adjustment = self::TARGET_LUFS - $lufs;
+        $adjustment = $targets['target_lufs'] - $lufs;
         $adjustmentAbs = number_format(abs($adjustment), 1);
 
         if ($adjustment > 0.1) {
@@ -278,7 +389,7 @@ class DataManager
      *
      * @return array<int, string>
      */
-    public function getQcIssueHints(array $metrics): array
+    public function getQcIssueHints(array $metrics, string $target = ''): array
     {
         $hints = array();
 
@@ -299,13 +410,14 @@ class DataManager
             return array(__('The analysis result is incomplete.', 'audiolinter'));
         }
 
-        if ($lufs < self::TARGET_LUFS_MIN) {
+        $targets = $this->getAnalysisTargets($target);
+        if ($lufs < $targets['target_lufs_min']) {
             $hints[] = __('Average loudness is below the recommended podcast range.', 'audiolinter');
-        } elseif ($lufs > self::TARGET_LUFS_MAX) {
+        } elseif ($lufs > $targets['target_lufs_max']) {
             $hints[] = __('Average loudness is above the recommended podcast range.', 'audiolinter');
         }
 
-        if ($peakDbfs > self::TARGET_PEAK_MAX) {
+        if ($peakDbfs > $targets['target_peak_max']) {
             $hints[] = __('Peak level is above the safe ceiling and may clip on some players.', 'audiolinter');
         }
 

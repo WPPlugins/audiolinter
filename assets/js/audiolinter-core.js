@@ -1,6 +1,18 @@
 (function (window) {
   const coreConfig = window.AudioLinterCoreData || {};
-  const analysisTargets = coreConfig.analysisTargets || {};
+  // Thresholds follow the target this screen is judging against: the site
+  // default, unless the file carries its own override. The server renders the
+  // first result card and this file renders every one after it, so both have
+  // to resolve the same numbers — hence the per-screen lookup rather than a
+  // single hardcoded set.
+  const targetTable = coreConfig.targets || {};
+  const screenTarget = document.querySelector('[data-audiolinter-target]');
+  const screenTargetName = screenTarget
+    ? screenTarget.getAttribute('data-audiolinter-target')
+    : '';
+  const analysisTargets = (screenTargetName && targetTable[screenTargetName])
+    || coreConfig.analysisTargets
+    || {};
   const TARGET_LUFS = Number(analysisTargets.target_lufs ?? -16);
   const TARGET_LUFS_MIN = Number(analysisTargets.target_lufs_min ?? -16.5);
   const TARGET_LUFS_MAX = Number(analysisTargets.target_lufs_max ?? -15.5);

@@ -100,6 +100,16 @@ class RestApi
 
         register_rest_route(
             'audiolinter/v1',
+            '/post-target',
+            array(
+                'methods' => 'POST',
+                'callback' => array($this, 'handleSetPostTarget'),
+                'permission_callback' => array($this, 'canEditPosts'),
+            )
+        );
+
+        register_rest_route(
+            'audiolinter/v1',
             '/bulk-status',
             array(
                 'methods' => 'GET',
@@ -628,6 +638,32 @@ class RestApi
     }
 
     /**
+     * Speichert das Ziel eines einzelnen Beitrags.
+     *
+     * @param WP_REST_Request $request Die aktuelle REST-Anfrage.
+     */
+    public function handleSetPostTarget(WP_REST_Request $request): void
+    {
+        $payload = $request->get_json_params();
+        $postId = isset($payload['post_id']) ? (int) $payload['post_id'] : 0;
+
+        if ($postId <= 0) {
+            wp_send_json_error(array('message' => 'Die uebergebene Beitrag-ID ist ungueltig.'), 400);
+        }
+
+        $this->assertEditablePost($postId);
+
+        $target = isset($payload['target']) && is_string($payload['target'])
+            ? $this->dataManager->sanitizeTarget($payload['target'])
+            : '';
+        $this->dataManager->setTargetForPost($postId, $target);
+
+        wp_send_json_success(
+            array('target' => $this->dataManager->getTargetForPost($postId))
+        );
+    }
+
+    /**
      * Stoesst einen Audio-Fix fuer einen Beitrag an.
      *
      * @param WP_REST_Request $request Die aktuelle REST-Anfrage.
@@ -650,11 +686,27 @@ class RestApi
 
         $this->assertLegalConsentGranted();
 
+        // A caller may name the target for this one file; otherwise the
+        // attachment's stored override applies, and failing that the site
+        // default. Whatever it resolves to is persisted, so the result card
+        // and a later re-check judge the file against the same numbers it was
+        // repaired to.
+        $requestedTarget = isset($payload['target']) && is_string($payload['target'])
+            ? $this->dataManager->sanitizeTarget($payload['target'])
+            : '';
+        if ($requestedTarget !== '') {
+            $this->dataManager->setTargetForPost($postId, $requestedTarget);
+        }
+        $target = $requestedTarget !== ''
+            ? $requestedTarget
+            : $this->dataManager->getTargetForPost($postId);
+
         if ($uploadSessionId !== '') {
             $result = $this->apiClient->startAudioFixFromUploadSession(
                 $uploadSessionId,
                 is_string($webhookConfig['url']) ? $webhookConfig['url'] : '',
-                is_string($webhookConfig['token']) ? $webhookConfig['token'] : ''
+                is_string($webhookConfig['token']) ? $webhookConfig['token'] : '',
+                $target
             );
         } else {
             // Without an upload session there is nothing in cloud storage to

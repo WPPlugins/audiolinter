@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.34
+Stable tag: 1.0.35
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,11 @@ Privacy Policy: https://audiolinter.com/datenschutz
 5. Help and support area for troubleshooting and workflow guidance.
 
 == Changelog ==
+
+= 1.0.35 =
+
+* New: choose which platform you publish to. AudioLinter now checks and repairs against Apple Podcasts (-16 LUFS), Spotify or YouTube (-14 LUFS), or EBU R128 broadcast (-23 LUFS), instead of always assuming -16.
+* New: individual posts can use a different target than the rest of the site, for the episode that goes somewhere else.
 
 = 1.0.34 =
 

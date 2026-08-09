@@ -2599,3 +2599,23 @@
     transition: none;
   }
 }
+
+/* Target selector in the editor metabox: a setting, not a headline — it sits
+   above the dropzone but reads quieter than the analyse action. */
+.audiolinter-target-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.audiolinter-target-row label {
+    font-weight: 600;
+}
+
+.audiolinter-target-row__hint {
+    flex-basis: 100%;
+    color: #646970;
+    font-size: 12px;
+}

@@ -1413,6 +1413,36 @@
     }
   };
 
+  const postTargetSelect = document.querySelector("[data-audiolinter-post-target]");
+
+  const readPostTarget = () =>
+    postTargetSelect instanceof HTMLSelectElement ? postTargetSelect.value : "";
+
+  // Changing the target changes what "passed" means, so the whole card has to
+  // be re-rendered against the new numbers. Saving and reloading keeps the
+  // server-rendered verdict and the live one in agreement by construction.
+  if (postTargetSelect instanceof HTMLSelectElement) {
+    postTargetSelect.addEventListener("change", async () => {
+      postTargetSelect.disabled = true;
+      try {
+        await fetch(`${restBaseUrl}audiolinter/v1/post-target`, {
+          method: "POST",
+          headers: {
+            "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            post_id: currentPostId,
+            target: postTargetSelect.value,
+          }),
+        });
+        window.location.reload();
+      } catch (error) {
+        postTargetSelect.disabled = false;
+      }
+    });
+  }
+
   // Inline cloud fix: trigger → poll → re-analyse → show repaired result + download.
   const runEditorFix = async () => {
     if (isFixRunning || Number(currentPostId || 0) <= 0) {
@@ -1428,7 +1458,12 @@
           "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ post_id: currentPostId }),
+        // Repair against whatever this post is set to, so the fix and the
+        // verdict cannot disagree about which platform we are aiming at.
+        body: JSON.stringify({
+          post_id: currentPostId,
+          target: readPostTarget(),
+        }),
       });
 
       const payload = await parseJsonWithQuotaHandling(response, {
