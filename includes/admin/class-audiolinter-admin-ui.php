@@ -370,7 +370,7 @@ class AdminUi
                         <p class="audiolinter-page-intro">
                             <?php
                             echo esc_html__(
-                                'Review recent analysis results, open detailed insights, and keep an eye on delivery and upload rules from one place.',
+                                'Every checked episode at a glance: its loudness over time, where it leaves the target, and today\'s quota.',
                                 'audiolinter'
                             );
                             ?>
@@ -381,49 +381,13 @@ class AdminUi
                         </button>
                     </p>
                 </div>
-                <div class="audiolinter-stat-grid">
+                <?php
+                // Plan and today's quota only. Upload limit, delivery mode and
+                // session lifetime are setup facts, shown in Settings under
+                // "Connection & Delivery"; the overview is for the episodes.
+                ?>
+                <div class="audiolinter-stat-grid audiolinter-quota">
                     <div class="audiolinter-stat-card" data-account-usage-card="plan">
-                        <span class="audiolinter-stat-label">
-                            <?php echo esc_html__('Upload limit', 'audiolinter'); ?>
-                        </span>
-                        <strong class="audiolinter-stat-value">
-                            <?php echo esc_html($uploadLimitLabel); ?>
-                        </strong>
-                        <span class="audiolinter-stat-meta">
-                            <?php echo esc_html__('per audio file', 'audiolinter'); ?>
-                        </span>
-                    </div>
-                    <div class="audiolinter-stat-card">
-                        <span class="audiolinter-stat-label">
-                            <?php echo esc_html__('Delivery mode', 'audiolinter'); ?>
-                        </span>
-                        <strong class="audiolinter-stat-value">
-                            <?php echo esc_html((string) $webhookConfig['label']); ?>
-                        </strong>
-                        <span class="audiolinter-stat-meta">
-                            <?php echo esc_html((string) $webhookConfig['message']); ?>
-                        </span>
-                    </div>
-                    <div class="audiolinter-stat-card">
-                        <span class="audiolinter-stat-label">
-                            <?php echo esc_html__('Upload session lifetime', 'audiolinter'); ?>
-                        </span>
-                        <strong class="audiolinter-stat-value">
-                            <?php
-                            /* translators: %d: upload session lifetime in hours. */
-                            echo esc_html(sprintf(__('%d hours', 'audiolinter'), $uploadSessionTtlHours));
-                            ?>
-                        </strong>
-                        <span class="audiolinter-stat-meta">
-                            <?php
-                            echo esc_html__(
-                                'unfinished secure uploads expire automatically',
-                                'audiolinter'
-                            );
-                            ?>
-                        </span>
-                    </div>
-                    <div class="audiolinter-stat-card">
                         <span class="audiolinter-stat-label">
                             <?php echo esc_html__('Current plan', 'audiolinter'); ?>
                         </span>
@@ -438,34 +402,26 @@ class AdminUi
                         </span>
                         <?php $this->renderPlanUpgradeLink($planCard); ?>
                     </div>
-                    <div class="audiolinter-stat-card" data-account-usage-card="analysis">
-                        <span class="audiolinter-stat-label">
-                            <?php echo esc_html__('Analyses today', 'audiolinter'); ?>
-                        </span>
-                        <strong class="audiolinter-stat-value" data-account-usage-value>
-                            <?php echo esc_html($analysisUsageCard['value']); ?>
-                        </strong>
-                        <span class="audiolinter-stat-meta" data-account-usage-meta>
-                            <?php echo esc_html($analysisUsageCard['meta']); ?>
-                        </span>
-                        <span class="audiolinter-stat-detail" data-account-usage-detail>
-                            <?php echo esc_html($analysisUsageCard['detail']); ?>
-                        </span>
-                    </div>
-                    <div class="audiolinter-stat-card" data-account-usage-card="fix">
-                        <span class="audiolinter-stat-label">
-                            <?php echo esc_html__('Fixes today', 'audiolinter'); ?>
-                        </span>
-                        <strong class="audiolinter-stat-value" data-account-usage-value>
-                            <?php echo esc_html($fixUsageCard['value']); ?>
-                        </strong>
-                        <span class="audiolinter-stat-meta" data-account-usage-meta>
-                            <?php echo esc_html($fixUsageCard['meta']); ?>
-                        </span>
-                        <span class="audiolinter-stat-detail" data-account-usage-detail>
-                            <?php echo esc_html($fixUsageCard['detail']); ?>
-                        </span>
-                    </div>
+                    <?php foreach (array('analysis' => array(__('Analyses today', 'audiolinter'), $analysisUsageCard), 'fix' => array(__('Fixes today', 'audiolinter'), $fixUsageCard)) as $usageKey => $usageRow) : ?>
+                        <div class="audiolinter-stat-card" data-account-usage-card="<?php echo esc_attr($usageKey); ?>">
+                            <span class="audiolinter-stat-label"><?php echo esc_html($usageRow[0]); ?></span>
+                            <strong class="audiolinter-stat-value" data-account-usage-value>
+                                <?php echo esc_html($usageRow[1]['value']); ?>
+                            </strong>
+                            <span
+                                class="audiolinter-meter"
+                                data-account-usage-meter
+                                style="<?php echo esc_attr('--al-level: ' . number_format((float) $usageRow[1]['level'], 3, '.', '')); ?>"
+                                aria-hidden="true"
+                            ></span>
+                            <span class="audiolinter-stat-meta" data-account-usage-meta>
+                                <?php echo esc_html($usageRow[1]['meta']); ?>
+                            </span>
+                            <span class="audiolinter-stat-detail" data-account-usage-detail>
+                                <?php echo esc_html($usageRow[1]['detail']); ?>
+                            </span>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
@@ -490,6 +446,7 @@ class AdminUi
                 <thead>
                     <tr>
                         <th><?php echo esc_html__('Post', 'audiolinter'); ?></th>
+                        <th><?php echo esc_html__('History', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('Status', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('LUFS', 'audiolinter'); ?></th>
                         <th><?php echo esc_html__('Peak', 'audiolinter'); ?></th>
@@ -501,7 +458,7 @@ class AdminUi
                 <tbody>
                     <?php if (!$query->have_posts()) : ?>
                         <tr>
-                            <td colspan="7">
+                            <td colspan="8">
                                 <div class="audiolinter-empty-state">
                                     <span
                                         class="audiolinter-empty-state__icon dashicons dashicons-format-audio"
@@ -527,6 +484,11 @@ class AdminUi
                             <?php
                             $postId = get_the_ID();
                             $qcData = $this->dataManager->getQcData((int) $postId);
+                            // Each post is judged against its own target (Apple, Spotify, EBU…),
+                            // so the hints below must not assume the Apple numbers.
+                            $rowTargets = $this->dataManager->getAnalysisTargets(
+                                $this->dataManager->getTargetForPost((int) $postId)
+                            );
                             $insightsPayload = is_array($qcData) ? $qcData : array();
                             $fixArtifact = $this->dataManager->getFixArtifact((int) $postId);
 
@@ -596,12 +558,12 @@ class AdminUi
                                     : 0;
 
                                 if ($lufsVal !== null) {
-                                    if ($lufsVal < -16.5) {
+                                    if ($lufsVal < $rowTargets['target_lufs_min']) {
                                         $lufsTooltip = __(
                                             'Average loudness is below the recommended podcast range.',
                                             'audiolinter'
                                         );
-                                    } elseif ($lufsVal > -15.5) {
+                                    } elseif ($lufsVal > $rowTargets['target_lufs_max']) {
                                         $lufsTooltip = __(
                                             'Average loudness is above the recommended podcast range.',
                                             'audiolinter'
@@ -619,7 +581,7 @@ class AdminUi
                                 }
 
                                 if ($peakVal !== null) {
-                                    $peakTooltip = $peakVal > -1.0
+                                    $peakTooltip = $peakVal > $rowTargets['target_peak_max']
                                         ? __(
                                             'Peak level is above the safe ceiling and may clip on some players.',
                                             'audiolinter'
@@ -630,7 +592,7 @@ class AdminUi
                                         esc_attr($peakTooltip)
                                     )
                                         . esc_html(number_format($peakVal, 1))
-                                        . ' dB</span>';
+                                        . ' dBTP</span>';
                                 }
 
                                 $deadAirTooltip = $deadAirVal > 0
@@ -681,11 +643,24 @@ class AdminUi
                                 $cellStatus = 'processing';
                             }
                             ?>
-                            <tr>
+                            <tr
+                                class="audiolinter-channel"
+                                data-target-min="<?php echo esc_attr((string) $rowTargets['target_lufs_min']); ?>"
+                                data-target-max="<?php echo esc_attr((string) $rowTargets['target_lufs_max']); ?>"
+                                data-target-peak="<?php echo esc_attr((string) $rowTargets['target_peak_max']); ?>"
+                            >
                                 <td>
                                     <a href="<?php echo esc_url(get_edit_post_link($postId)); ?>">
                                         <?php echo esc_html(get_the_title()); ?>
                                     </a>
+                                </td>
+                                <td class="column-audiolinter_history">
+                                    <div
+                                        class="audiolinter-screen audiolinter-screen--compact"
+                                        data-audiolinter-mini-screen
+                                        data-post-id="<?php echo esc_attr((string) $postId); ?>"
+                                        hidden
+                                    ></div>
                                 </td>
                                 <td>
                                     <div
@@ -1507,7 +1482,7 @@ class AdminUi
                             <?php echo esc_html__('Peak ceiling', 'audiolinter'); ?>
                         </span>
                         <strong class="audiolinter-stat-value">
-                            <?php echo esc_html__('-1.0 dBFS', 'audiolinter'); ?>
+                            <?php echo esc_html__('-1.0 dBTP', 'audiolinter'); ?>
                         </strong>
                         <span class="audiolinter-stat-meta">
                             <?php
@@ -1610,7 +1585,7 @@ class AdminUi
                             <p>
                                 <?php
                                 echo esc_html__(
-                                    'The average loudness is above the recommended podcast range. Lower the overall gain slightly and export again, or use AudioFix to create a repaired version.',
+                                    'The average loudness is above the recommended podcast range. Lower the overall gain slightly and export again, or use Fix loudness to create a repaired version.',
                                     'audiolinter'
                                 );
                                 ?>
@@ -1632,7 +1607,7 @@ class AdminUi
                             <p>
                                 <?php
                                 echo esc_html__(
-                                    'Short spikes can clip even when the overall file feels quiet enough. Reduce limiting or lower the master level until the peak sits below -1.0 dBFS.',
+                                    'Short spikes can clip even when the overall file feels quiet enough. Use a true-peak limiter or lower the master level until the true peak sits below -1.0 dBTP.',
                                     'audiolinter'
                                 );
                                 ?>
@@ -1709,7 +1684,7 @@ class AdminUi
                             );
                             ?>
                         </li>
-                        <li><?php echo esc_html__('Peak stays below -1.0 dBFS.', 'audiolinter'); ?></li>
+                        <li><?php echo esc_html__('True peak stays below -1.0 dBTP.', 'audiolinter'); ?></li>
                         <li>
                             <?php
                             echo esc_html__(
@@ -1721,7 +1696,7 @@ class AdminUi
                         <li>
                             <?php
                             echo esc_html__(
-                                'If you used AudioFix, you downloaded or saved the repaired version you actually want to publish.',
+                                'If you used Fix loudness, you downloaded or saved the repaired version you actually want to publish.',
                                 'audiolinter'
                             );
                             ?>
@@ -2131,6 +2106,27 @@ class AdminUi
                 </div>
             </div>
             </details>
+            <?php
+            // The screen draws itself from the stored history; the result card
+            // below keeps its own container because it is re-rendered wholesale.
+            $screenHistory = ($legalConsent && is_array($qcData) && isset($qcData['loudness_over_time']) && is_array($qcData['loudness_over_time']))
+                ? $qcData['loudness_over_time']
+                : array();
+            $screenDeadAir = (is_array($qcData) && isset($qcData['dead_air_details']) && is_array($qcData['dead_air_details']))
+                ? $qcData['dead_air_details']
+                : array();
+            $screenTargets = $this->dataManager->getAnalysisTargets($postTarget);
+            ?>
+            <div
+                class="audiolinter-screen"
+                data-audiolinter-screen
+                data-history="<?php echo esc_attr((string) wp_json_encode($screenHistory)); ?>"
+                data-dead-air="<?php echo esc_attr((string) wp_json_encode($screenDeadAir)); ?>"
+                data-duration="<?php echo esc_attr(is_array($qcData) && isset($qcData['duration_seconds']) ? (string) (float) $qcData['duration_seconds'] : ''); ?>"
+                data-target-min="<?php echo esc_attr((string) $screenTargets['target_lufs_min']); ?>"
+                data-target-max="<?php echo esc_attr((string) $screenTargets['target_lufs_max']); ?>"
+                hidden
+            ></div>
             <div
                 id="audiolinter-feedback"
                 class="<?php echo esc_attr($initialFeedbackClass); ?>"
@@ -2141,6 +2137,32 @@ class AdminUi
         </div>
         <?php
         $this->renderSupportDialog();
+    }
+
+    /**
+     * Wording for the loudness screen. {time}, {delta}, {seconds}, {lufs},
+     * {duration} and {count} are filled in by the screen script.
+     *
+     * @return array<string, mixed>
+     */
+    private function getScreenLabels(): array
+    {
+        return array(
+            'caption' => __('History · short-term loudness', 'audiolinter'),
+            /* translators: {lufs} is the loudness target, e.g. -16. Keep the braces. */
+            'targetBand' => __('Target {lufs}', 'audiolinter'),
+            /* translators: {duration} is the episode length, {count} the number of notes. Keep the braces. */
+            'summary' => __('Loudness over {duration}, {count} notes.', 'audiolinter'),
+            'notes' => array(
+                /* translators: {time} is a timecode, {delta} a value in LU. Keep the braces. */
+                'loud' => __('{time} · {delta} LU too loud!', 'audiolinter'),
+                /* translators: {time} is a timecode, {delta} a value in LU. Keep the braces. */
+                'quiet' => __('{time} · {delta} LU too quiet', 'audiolinter'),
+                /* translators: {time} is a timecode, {seconds} a length in seconds. Keep the braces. */
+                'gap' => __('{time} · {seconds} s gap, missed cut?', 'audiolinter'),
+                'clean' => __('runs clean ✓', 'audiolinter'),
+            ),
+        );
     }
 
     /**
@@ -2286,7 +2308,7 @@ class AdminUi
      *
      * @param array<string, mixed>|null $usageSnapshot Der aktuelle Backend-Snapshot.
      *
-     * @return array<string, string>
+     * @return array{value: string, meta: string, detail: string, level: float}
      */
     private function buildUsageCardData(?array $usageSnapshot, string $action): array
     {
@@ -2302,6 +2324,7 @@ class AdminUi
                 'value' => __('Not available', 'audiolinter'),
                 'meta' => __('Usage data could not be loaded right now.', 'audiolinter'),
                 'detail' => $resetLabel,
+                'level' => 0.0,
             );
         }
 
@@ -2311,6 +2334,7 @@ class AdminUi
                 'value' => __('Unlimited', 'audiolinter'),
                 'meta' => __('No daily cap is enforced for this action.', 'audiolinter'),
                 'detail' => $resetLabel,
+                'level' => 0.0,
             );
         }
 
@@ -2336,6 +2360,7 @@ class AdminUi
                     $used
                 ),
                 'detail' => $resetLabel,
+                'level' => $this->usageLevel($used, $limit + $bonusUnits),
             );
         }
 
@@ -2345,7 +2370,21 @@ class AdminUi
             /* translators: %d: remaining quota units today. */
             'meta' => sprintf(__('%d remaining today', 'audiolinter'), $remaining),
             'detail' => $resetLabel,
+            'level' => $this->usageLevel($used, $limit),
         );
+    }
+
+    /**
+     * Share of today's quota already used, 0…1, for the LED meter. Mirrors
+     * usageLevel() in admin-audiolinter-dashboard.js.
+     */
+    private function usageLevel(int $used, int $capacity): float
+    {
+        if ($capacity <= 0) {
+            return 0.0;
+        }
+
+        return max(0.0, min(1.0, $used / $capacity));
     }
 
     /**
@@ -2712,12 +2751,28 @@ class AdminUi
                 true
             );
 
+            // Channel strips draw a compact loudness screen per episode.
+            wp_enqueue_script(
+                'audiolinter-loudness-screen',
+                plugin_dir_url($this->pluginFile) . 'assets/js/editor/loudness-screen.js',
+                array(),
+                AUDIOLINTER_VERSION,
+                true
+            );
+
+            wp_localize_script(
+                'audiolinter-loudness-screen',
+                'AudioLinterScreenL10n',
+                $this->getScreenLabels()
+            );
+
             wp_enqueue_script(
                 'audiolinter-admin-dashboard-js',
                 plugin_dir_url($this->pluginFile)
                     . 'assets/js/admin-audiolinter-dashboard.js',
                 array(
                     'audiolinter-multipart-uploader',
+                    'audiolinter-loudness-screen',
                     'chartjs',
                     'chartjs-plugin-annotation',
                     'chartjs-zoom',
@@ -2860,11 +2915,27 @@ class AdminUi
             true
         );
 
+        // The loudness screen (trace + grease-pencil notes), drawn by the
+        // editor JS after every analysis and from the stored history on load.
+        wp_enqueue_script(
+            'audiolinter-loudness-screen',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/loudness-screen.js',
+            array(),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        wp_localize_script(
+            'audiolinter-loudness-screen',
+            'AudioLinterScreenL10n',
+            $this->getScreenLabels()
+        );
+
         wp_enqueue_script(
             'audiolinter-admin-js',
             plugin_dir_url($this->pluginFile)
                 . 'assets/js/admin-audiolinter.js',
-            array('audiolinter-multipart-uploader'),
+            array('audiolinter-multipart-uploader', 'audiolinter-loudness-screen'),
             AUDIOLINTER_VERSION,
             true
         );

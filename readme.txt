@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.36
+Stable tag: 1.0.37
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,7 +111,22 @@ Privacy Policy: https://audiolinter.com/datenschutz
 4. Settings page with API credentials, consent checkbox, and editor configuration.
 5. Help and support area for troubleshooting and workflow guidance.
 
+== Credits ==
+
+The admin screens use three typefaces, bundled with the plugin and served from your own site (no request to Google Fonts): Big Shoulders, Barlow and Caveat Brush, each under the SIL Open Font License 1.1. The licence texts are in `assets/fonts/`.
+
 == Changelog ==
+
+= 1.0.37 =
+
+* New: the editor panel shows the episode's loudness over time, with handwritten notes where it gets too loud, too quiet or has a gap, each with its timecode.
+* New: the AudioLinter overview shows every checked episode with its loudness history, and today's quota as a level meter.
+* New: a redesigned look for all AudioLinter screens, dark or light to match your system. The typefaces ship with the plugin; nothing is loaded from Google Fonts.
+* Fixed: a file at the right loudness but with peaks above the ceiling said "Your post is within the target range" under "Needs attention". It now names the peaks and the ceiling.
+* Fixed: the overview judged every post against the Apple Podcasts numbers. Posts with a Spotify, YouTube or EBU target are now judged against their own target.
+* Fixed: the help page now gives the peak ceiling in dBTP and recommends a true-peak limiter for peaks that are too high (it said "reduce limiting").
+* Fixed: the plan card in the overview now updates after an analysis.
+* Changed: upload limit, delivery mode and session lifetime moved from the overview to Settings.
 
 = 1.0.36 =
 
@@ -221,6 +236,10 @@ Privacy Policy: https://audiolinter.com/datenschutz
 * Continued refinement of usage, support, and settings experiences.
 
 == Upgrade Notice ==
+
+= 1.0.37 =
+
+Redesigned screens with the loudness history in the editor, plus fixes for the peak verdict and for per-post targets in the overview.
 
 = 1.0.27 =
 

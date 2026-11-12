@@ -22,6 +22,54 @@
   const uploadButton = document.getElementById("audiolinter-upload-button");
   const mediaButton = document.getElementById("audiolinter-media-button");
   const feedbackEl = document.getElementById("audiolinter-feedback");
+  const screenEl = document.querySelector("[data-audiolinter-screen]");
+
+  const parseJsonAttribute = (element, name) => {
+    try {
+      return JSON.parse(element.getAttribute(name) || "[]");
+    } catch (error) {
+      return [];
+    }
+  };
+
+  // Draw the loudness screen from a result (or the stored history on load).
+  // The target band is the middle of the accepted range, its width the range.
+  const renderScreen = (metrics, targetRange) => {
+    const screen = window.AudioLinterScreen;
+    const labels = window.AudioLinterScreenL10n;
+    if (!screenEl || !screen || !labels || !metrics) {
+      return;
+    }
+    const min = Number(targetRange && targetRange.min);
+    const max = Number(targetRange && targetRange.max);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      return;
+    }
+    screen.render(
+      screenEl,
+      {
+        history: metrics.loudness_over_time,
+        deadAir: metrics.dead_air_details,
+        duration: metrics.duration_seconds,
+      },
+      { lufs: (min + max) / 2, toleranceLu: (max - min) / 2 },
+      labels
+    );
+  };
+
+  if (screenEl) {
+    renderScreen(
+      {
+        loudness_over_time: parseJsonAttribute(screenEl, "data-history"),
+        dead_air_details: parseJsonAttribute(screenEl, "data-dead-air"),
+        duration_seconds: Number(screenEl.getAttribute("data-duration")),
+      },
+      {
+        min: screenEl.getAttribute("data-target-min"),
+        max: screenEl.getAttribute("data-target-max"),
+      }
+    );
+  }
   const spinnerEl = document.getElementById("audiolinter-spinner");
   // Optional (U2): branded dropzone chrome around the real file input. Absent
   // markup must not break the core flow, so these stay nullable.
@@ -415,6 +463,10 @@
         : "") +
       actionsHtml +
       "</div>";
+    renderScreen(metrics, {
+      min: evaluation.targets.targetLufsMin,
+      max: evaluation.targets.targetLufsMax,
+    });
     return true;
   };
 

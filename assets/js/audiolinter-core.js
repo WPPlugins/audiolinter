@@ -203,6 +203,14 @@
       status = deadAir === 0 ? 'green' : 'warning';
     }
 
+    // Loudness on target but peaks over the ceiling is red, and the loudness
+    // sentence alone would read as an all-clear next to "Needs attention".
+    if (status === 'red' && isWithinTargetRange && peakDbfs > TARGET_PEAK_MAX) {
+      recommendation =
+        `Loudness is on target, but peaks reach ${peakDbfs.toFixed(1)} dBTP, `
+        + `above the ${TARGET_PEAK_MAX.toFixed(1)} dBTP ceiling. A limiter or Fix loudness brings them down.`;
+    }
+
     if (status === 'warning') {
       recommendation = deadAir === 1
         ? 'Loudness is on target. One silent section remains — trim it in your editor.'

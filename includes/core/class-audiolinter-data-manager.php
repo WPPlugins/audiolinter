@@ -355,6 +355,21 @@ class DataManager
                     );
             }
 
+            // Loudness on target but peaks over the ceiling is red; say so
+            // instead of an all-clear next to "Needs attention". Mirrors
+            // evaluateAnalysisMetrics() in audiolinter-core.js.
+            $peakDbfs = isset($metrics['peak_dbfs']) && is_numeric($metrics['peak_dbfs'])
+                ? (float) $metrics['peak_dbfs']
+                : null;
+            if ($peakDbfs !== null && $peakDbfs > $targets['target_peak_max']) {
+                return sprintf(
+                    /* translators: 1: measured true peak in dBTP, 2: true-peak ceiling in dBTP. */
+                    __('Loudness is on target, but peaks reach %1$.1f dBTP, above the %2$.1f dBTP ceiling. A limiter or Fix loudness brings them down.', 'audiolinter'),
+                    $peakDbfs,
+                    $targets['target_peak_max']
+                );
+            }
+
             return __('Your post is within the target range.', 'audiolinter');
         }
 

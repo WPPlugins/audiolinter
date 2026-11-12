@@ -349,6 +349,49 @@ let dashboardPollInFlight = false;
     }
   }
 
+  // The row's own target (its post may be judged against Spotify or EBU,
+  // not the site default); falls back to the site targets.
+  function rowTargets(tr, fallback) {
+    const min = Number(tr?.getAttribute('data-target-min'));
+    const max = Number(tr?.getAttribute('data-target-max'));
+    const peak = Number(tr?.getAttribute('data-target-peak'));
+    return {
+      targetLufsMin: Number.isFinite(min) && tr?.hasAttribute('data-target-min') ? min : fallback.targetLufsMin,
+      targetLufsMax: Number.isFinite(max) && tr?.hasAttribute('data-target-max') ? max : fallback.targetLufsMax,
+      targetPeakMax: Number.isFinite(peak) && tr?.hasAttribute('data-target-peak') ? peak : fallback.targetPeakMax,
+    };
+  }
+
+  // Targets for one post, from its row; the insights modal and its chart
+  // judge the same post and must use the same numbers.
+  function targetsForPost(postId, fallback) {
+    const cell = document.querySelector(`.audiolinter-table-cell[data-post-id="${postId}"]`);
+    const own = rowTargets(cell ? cell.closest('tr') : null, fallback);
+    return { ...fallback, ...own, targetLufs: (own.targetLufsMin + own.targetLufsMax) / 2 };
+  }
+
+  // Channel strip: a compact loudness screen with the one note that matters.
+  function renderMiniScreen(tr, data) {
+    const screen = window.AudioLinterScreen;
+    const labels = window.AudioLinterScreenL10n;
+    const container = tr?.querySelector('[data-audiolinter-mini-screen]');
+    if (!screen || !labels || !container || !data) {
+      return;
+    }
+    const min = Number(tr.getAttribute('data-target-min'));
+    const max = Number(tr.getAttribute('data-target-max'));
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      return;
+    }
+    screen.render(
+      container,
+      { history: data.loudness_over_time, deadAir: data.dead_air_details, duration: data.duration_seconds },
+      { lufs: (min + max) / 2, toleranceLu: (max - min) / 2 },
+      labels,
+      { compact: true }
+    );
+  }
+
   function updateTableRow(postId, rawData) {
     const data = normalizeInsights(rawData);
     const statusCell = document.querySelector(`.audiolinter-table-cell[data-post-id="${postId}"]`);
@@ -381,22 +424,24 @@ let dashboardPollInFlight = false;
     }
 
     const audioState = getAudioState(data);
+    const targets = rowTargets(tr, audioState.targets);
     // Colour each metric by its own validity so a good LUFS isn't shown red
     // just because of dead air elsewhere.
     const lufsOk =
-      audioState.lufs >= audioState.targets.targetLufsMin &&
-      audioState.lufs <= audioState.targets.targetLufsMax;
-    const peakOk = audioState.peak <= audioState.targets.targetPeakMax;
+      audioState.lufs >= targets.targetLufsMin &&
+      audioState.lufs <= targets.targetLufsMax;
+    const peakOk = audioState.peak <= targets.targetPeakMax;
+    renderMiniScreen(tr, data);
     const lufsClass = lufsOk ? 'is-green' : 'is-red';
     const peakClass = peakOk ? 'is-green' : 'is-red';
     const lufsTooltip =
-      data.lufs < audioState.targets.targetLufsMin
+      data.lufs < targets.targetLufsMin
         ? 'Average loudness is below the recommended podcast range.'
-        : (data.lufs > audioState.targets.targetLufsMax
+        : (data.lufs > targets.targetLufsMax
           ? 'Average loudness is above the recommended podcast range.'
           : 'Within the recommended loudness range.');
     const peakTooltip =
-      data.peak !== undefined && Number(data.peak) > audioState.targets.targetPeakMax
+      data.peak !== undefined && Number(data.peak) > targets.targetPeakMax
         ? 'Peak level is above the safe ceiling and may clip on some players.'
         : 'Peak level is within the recommended range.';
     const deadAirTooltip =
@@ -449,7 +494,10 @@ let dashboardPollInFlight = false;
   }
 
   function renderActionItems(tabName) {
-    const audioTargets = AudioLinterEvaluateAnalysisMetrics(currentInsights || {}).targets;
+    const audioTargets = targetsForPost(
+      currentPostId,
+      AudioLinterEvaluateAnalysisMetrics(currentInsights || {}).targets
+    );
     const timeline = Array.isArray(currentInsights?.loudness_over_time)
       ? currentInsights.loudness_over_time
       : [];
@@ -479,7 +527,7 @@ let dashboardPollInFlight = false;
         peakVal > audioTargets.targetPeakMax
       ) {
         items.push(
-          `<div class="audiolinter-action-item item-peak"><span class="audiolinter-time-badge">${formatTime(timestamp)}</span><span>Peak above the safe ceiling (${peakVal.toFixed(1)} dBFS)</span></div>`
+          `<div class="audiolinter-action-item item-peak"><span class="audiolinter-time-badge">${formatTime(timestamp)}</span><span>True peak above the safe ceiling (${peakVal.toFixed(1)} dBTP)</span></div>`
         );
       }
     });
@@ -634,6 +682,15 @@ let dashboardPollInFlight = false;
     document.querySelector('[data-audiolinter-tier]')?.getAttribute('data-audiolinter-tier') || ''
   ).toLowerCase();
 
+  // Share of today's quota already used, 0…1, for the LED meter. Mirrors
+  // usageLevel() in class-audiolinter-admin-ui.php.
+  function usageLevel(used, capacity) {
+    if (!(capacity > 0)) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, used / capacity));
+  }
+
   function buildUsageCardState(snapshot, cardType) {
     const resetAtRaw = typeof snapshot?.reset_at === 'string' ? snapshot.reset_at : '';
     const resetDate = resetAtRaw ? new Date(resetAtRaw) : null;
@@ -684,6 +741,7 @@ let dashboardPollInFlight = false;
         value: `${remaining} available / ${limit} base`,
         meta: `${bonusUnits} bonus granted today, ${used} used`,
         detail: resetLabel,
+        level: usageLevel(used, limit + bonusUnits),
       };
     }
 
@@ -691,6 +749,7 @@ let dashboardPollInFlight = false;
       value: `${used} / ${limit} used`,
       meta: `${remaining} remaining today`,
       detail: resetLabel,
+      level: usageLevel(used, limit),
     };
   }
 
@@ -714,6 +773,10 @@ let dashboardPollInFlight = false;
       }
       if (detailNode) {
         detailNode.textContent = nextState.detail;
+      }
+      const meterNode = card.querySelector('[data-account-usage-meter]');
+      if (meterNode) {
+        meterNode.style.setProperty('--al-level', String(nextState.level || 0));
       }
     });
   }
@@ -1131,11 +1194,12 @@ let dashboardPollInFlight = false;
     // card so the metric language is consistent across screens. Lives in the
     // left sidebar column and is shown on every tab (not just Overview).
     if (audioState.hasMetrics) {
+      const modalTargets = targetsForPost(currentPostId, audioState.targets);
       const lufsBad = !(
-        audioState.lufs >= audioState.targets.targetLufsMin &&
-        audioState.lufs <= audioState.targets.targetLufsMax
+        audioState.lufs >= modalTargets.targetLufsMin &&
+        audioState.lufs <= modalTargets.targetLufsMax
       );
-      const peakBad = audioState.peak > audioState.targets.targetPeakMax;
+      const peakBad = audioState.peak > modalTargets.targetPeakMax;
       const deadBad = audioState.deadAir > 0;
       // severity: '' (neutral) | 'warning' (amber) | 'bad' (red). Booleans
       // from the existing call sites still map true -> 'bad'.
@@ -1366,7 +1430,10 @@ let dashboardPollInFlight = false;
     }
 
     const annotations = {};
-    const audioTargets = AudioLinterEvaluateAnalysisMetrics(currentInsights || {}).targets;
+    const audioTargets = targetsForPost(
+      currentPostId,
+      AudioLinterEvaluateAnalysisMetrics(currentInsights || {}).targets
+    );
     if (tabName === 'overview' || tabName === 'lufs') {
       annotations.baselineLufs = {
         id: 'baselineLufs',
@@ -1648,6 +1715,17 @@ let dashboardPollInFlight = false;
     if (event.target === overlay) {
       closeModal();
     }
+  });
+
+  // Draw every channel strip's screen from the row's stored insights.
+  getInsightsButtons().forEach((button) => {
+    let insights = null;
+    try {
+      insights = JSON.parse(button.getAttribute('data-insights') || 'null');
+    } catch (error) {
+      insights = null;
+    }
+    renderMiniScreen(button.closest('tr'), insights);
   });
 
   const urlParams = new URLSearchParams(window.location.search);
