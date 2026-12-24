@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.37
+Stable tag: 1.0.38
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,15 @@ Privacy Policy: https://audiolinter.com/datenschutz
 The admin screens use three typefaces, bundled with the plugin and served from your own site (no request to Google Fonts): Big Shoulders, Barlow and Caveat Brush, each under the SIL Open Font License 1.1. The licence texts are in `assets/fonts/`.
 
 == Changelog ==
+
+= 1.0.38 =
+
+* New: in the block editor, AudioLinter has its own sidebar (toolbar icon and the "more" menu). A short panel in the Post tab points to it, and the sidebar opens once by itself after the update. A running analysis, a picked file or a fresh result stay put when you close and reopen it. The classic editor keeps the meta box.
+* New: a redesigned settings screen. Connection first, with a masked key and a status lamp, then how checks work on this site (target, post types, auto-check, consent). Service URL, support URL, webhook token and diagnostics sit under "Advanced".
+* Fixed: saving a post, including autosave, replaced the result in the editor panel with "Please save this post as a draft first" and left the panel empty afterwards. The result now stays.
+* Fixed: a file at the right loudness but with peaks above the ceiling got no "Fix loudness" button in the editor, right under the advice to use it.
+* Fixed: a true peak just over the ceiling, such as -0.998 dBTP, was shown rounded as "-1.0 dBTP" next to a failed check. It now shows enough decimals to read as over the ceiling.
+* Changed: plan and quota are shown on the overview only, no longer repeated on the settings screen.
 
 = 1.0.37 =
 
@@ -236,6 +245,10 @@ The admin screens use three typefaces, bundled with the plugin and served from y
 * Continued refinement of usage, support, and settings experiences.
 
 == Upgrade Notice ==
+
+= 1.0.38 =
+
+The editor panel moves into its own AudioLinter sidebar in the block editor, and saving a post no longer clears the result.
 
 = 1.0.37 =
 

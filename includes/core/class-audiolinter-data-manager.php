@@ -14,6 +14,9 @@ class DataManager
 {
     private const TARGET_PEAK_MAX = -1.0;
 
+    /** Most decimals a true peak is printed with; see formatPeak(). */
+    private const MAX_PEAK_DIGITS = 3;
+
     /**
      * Publication targets, mirroring the backend's app/core/loudness_targets.py
      * and the website's free check. The numbers are the platforms' published
@@ -125,6 +128,30 @@ class DataManager
      *
      * @return array<string, array{label: string, lufs: float}>
      */
+    /**
+     * A true peak as text next to its ceiling. The verdict compares the
+     * unrounded peak, so -0.998 dBTP fails a -1 ceiling, but one decimal
+     * prints "-1.0" and reads as a pass. A peak over the ceiling gets as many
+     * decimals as it takes to print above it, at most three; past that it is
+     * rounded up to the next thousandth. Mirrors formatPeakDbtp() in
+     * audiolinter-core.js.
+     */
+    public static function formatPeak(float $peak, float $ceiling = self::TARGET_PEAK_MAX): string
+    {
+        if ($peak <= $ceiling) {
+            return number_format($peak, 1, '.', '');
+        }
+        for ($digits = 1; $digits <= self::MAX_PEAK_DIGITS; $digits++) {
+            $text = number_format($peak, $digits, '.', '');
+            if ((float) $text > $ceiling) {
+                return $text;
+            }
+        }
+        $scale = 10 ** self::MAX_PEAK_DIGITS;
+
+        return number_format(ceil($peak * $scale) / $scale, self::MAX_PEAK_DIGITS, '.', '');
+    }
+
     public function getAvailableTargets(): array
     {
         return self::TARGETS;
@@ -364,8 +391,8 @@ class DataManager
             if ($peakDbfs !== null && $peakDbfs > $targets['target_peak_max']) {
                 return sprintf(
                     /* translators: 1: measured true peak in dBTP, 2: true-peak ceiling in dBTP. */
-                    __('Loudness is on target, but peaks reach %1$.1f dBTP, above the %2$.1f dBTP ceiling. A limiter or Fix loudness brings them down.', 'audiolinter'),
-                    $peakDbfs,
+                    __('Loudness is on target, but peaks reach %1$s dBTP, above the %2$.1f dBTP ceiling. A limiter or Fix loudness brings them down.', 'audiolinter'),
+                    self::formatPeak($peakDbfs, (float) $targets['target_peak_max']),
                     $targets['target_peak_max']
                 );
             }

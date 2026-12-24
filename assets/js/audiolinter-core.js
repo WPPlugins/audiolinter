@@ -97,6 +97,30 @@
     return `${value.toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
   }
 
+  const MAX_PEAK_DIGITS = 3;
+
+  /**
+   * A true peak as text next to its ceiling. The verdict compares the
+   * unrounded peak, so -0.998 dBTP fails a -1 ceiling, but toFixed(1) prints
+   * "-1.0" and it reads as a pass. A peak over the ceiling gets as many
+   * decimals as it takes to print above it, at most three; past that it is
+   * rounded up to the next thousandth. Mirrors peakDisplay() in the website's
+   * lib/audio/labels.ts and DataManager::formatPeak().
+   */
+  function formatPeakDbtp(value, ceiling = TARGET_PEAK_MAX) {
+    if (!(value > ceiling)) {
+      return value.toFixed(1);
+    }
+    for (let digits = 1; digits <= MAX_PEAK_DIGITS; digits += 1) {
+      const text = value.toFixed(digits);
+      if (Number(text) > ceiling) {
+        return text;
+      }
+    }
+    const scale = 10 ** MAX_PEAK_DIGITS;
+    return (Math.ceil(value * scale) / scale).toFixed(MAX_PEAK_DIGITS);
+  }
+
   function resolveApiError(payload, fallbackMessage = 'The request could not be completed.') {
     const code =
       payload?.code ||
@@ -207,7 +231,7 @@
     // sentence alone would read as an all-clear next to "Needs attention".
     if (status === 'red' && isWithinTargetRange && peakDbfs > TARGET_PEAK_MAX) {
       recommendation =
-        `Loudness is on target, but peaks reach ${peakDbfs.toFixed(1)} dBTP, `
+        `Loudness is on target, but peaks reach ${formatPeakDbtp(peakDbfs)} dBTP, `
         + `above the ${TARGET_PEAK_MAX.toFixed(1)} dBTP ceiling. A limiter or Fix loudness brings them down.`;
     }
 
@@ -895,6 +919,7 @@
   window.AudioLinterFormatBytes = formatBytes;
   window.AudioLinterResolveApiError = resolveApiError;
   window.AudioLinterResolvePeakDbfs = resolvePeakDbfs;
+  window.AudioLinterFormatPeakDbtp = formatPeakDbtp;
   window.AudioLinterEvaluateAnalysisMetrics = evaluateAnalysisMetrics;
   window.AudioLinterStatusPillLabel = statusPillLabel;
   window.AudioLinterDescribeAnalysisIssues = describeAnalysisIssues;

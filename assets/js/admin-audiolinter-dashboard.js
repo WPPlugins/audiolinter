@@ -122,6 +122,7 @@ let dashboardPollInFlight = false;
   const AudioLinterFormatBytes = window.AudioLinterFormatBytes;
   const AudioLinterResolveApiError = window.AudioLinterResolveApiError;
   const AudioLinterResolvePeakDbfs = window.AudioLinterResolvePeakDbfs;
+  const formatPeak = window.AudioLinterFormatPeakDbtp;
   const AudioLinterEvaluateAnalysisMetrics = window.AudioLinterEvaluateAnalysisMetrics;
   const AudioLinterStatusPillLabel = window.AudioLinterStatusPillLabel;
   const upsellManager = window.AudioLinterUpsell;
@@ -455,7 +456,9 @@ let dashboardPollInFlight = false;
     }
 
     if (tr.querySelector('.column-audiolinter_peak')) {
-      const peakValue = data.peak !== undefined ? Number(data.peak).toFixed(1) + ' dBTP' : 'N/A';
+      const peakValue = data.peak !== undefined
+        ? formatPeak(Number(data.peak), targets.targetPeakMax) + ' dBTP'
+        : 'N/A';
       tr.querySelector('.column-audiolinter_peak').innerHTML =
         `<span class="audiolinter-metric-value ${peakClass} audiolinter-tooltip" title="${peakTooltip}">${peakValue}</span>`;
     }
@@ -527,7 +530,7 @@ let dashboardPollInFlight = false;
         peakVal > audioTargets.targetPeakMax
       ) {
         items.push(
-          `<div class="audiolinter-action-item item-peak"><span class="audiolinter-time-badge">${formatTime(timestamp)}</span><span>True peak above the safe ceiling (${peakVal.toFixed(1)} dBTP)</span></div>`
+          `<div class="audiolinter-action-item item-peak"><span class="audiolinter-time-badge">${formatTime(timestamp)}</span><span>True peak above the safe ceiling (${formatPeak(peakVal, audioTargets.targetPeakMax)} dBTP)</span></div>`
         );
       }
     });
@@ -682,104 +685,8 @@ let dashboardPollInFlight = false;
     document.querySelector('[data-audiolinter-tier]')?.getAttribute('data-audiolinter-tier') || ''
   ).toLowerCase();
 
-  // Share of today's quota already used, 0…1, for the LED meter. Mirrors
-  // usageLevel() in class-audiolinter-admin-ui.php.
-  function usageLevel(used, capacity) {
-    if (!(capacity > 0)) {
-      return 0;
-    }
-    return Math.max(0, Math.min(1, used / capacity));
-  }
-
-  function buildUsageCardState(snapshot, cardType) {
-    const resetAtRaw = typeof snapshot?.reset_at === 'string' ? snapshot.reset_at : '';
-    const resetDate = resetAtRaw ? new Date(resetAtRaw) : null;
-    const resetLabel =
-      resetDate && !Number.isNaN(resetDate.getTime())
-        ? `Resets at ${resetDate.toLocaleString()}.`
-        : 'Resets daily.';
-
-    if (cardType === 'plan') {
-      const tier = String(snapshot?.tier || 'free').toLowerCase();
-      const planLabels = {
-        free: 'Free plan',
-        pro: 'Pro plan',
-        enterprise: 'Enterprise plan',
-      };
-
-      return {
-        value: planLabels[tier] || 'Free plan',
-        meta: String(snapshot?.site_url || 'Connected to your current WordPress site.'),
-        detail: resetLabel,
-      };
-    }
-
-    const entry = snapshot && typeof snapshot === 'object' ? snapshot[cardType] : null;
-    if (!entry || typeof entry !== 'object') {
-      return {
-        value: 'Not available',
-        meta: 'Usage data could not be loaded right now.',
-        detail: resetLabel,
-      };
-    }
-
-    if (entry.unlimited) {
-      return {
-        value: 'Unlimited',
-        meta: 'No daily cap is enforced for this action.',
-        detail: resetLabel,
-      };
-    }
-
-    const used = Number(entry.used ?? 0);
-    const limit = Number(entry.limit ?? 0);
-    const bonusUnits = Number(entry.bonus_units ?? 0);
-    const remaining = Number(entry.remaining ?? 0);
-
-    if (bonusUnits > 0) {
-      return {
-        value: `${remaining} available / ${limit} base`,
-        meta: `${bonusUnits} bonus granted today, ${used} used`,
-        detail: resetLabel,
-        level: usageLevel(used, limit + bonusUnits),
-      };
-    }
-
-    return {
-      value: `${used} / ${limit} used`,
-      meta: `${remaining} remaining today`,
-      detail: resetLabel,
-      level: usageLevel(used, limit),
-    };
-  }
-
-  function updateUsageCards(snapshot) {
-    document.querySelectorAll('[data-account-usage-card]').forEach((card) => {
-      const cardType = String(card.getAttribute('data-account-usage-card') || '').trim();
-      if (!cardType) {
-        return;
-      }
-
-      const nextState = buildUsageCardState(snapshot, cardType);
-      const valueNode = card.querySelector('[data-account-usage-value]');
-      const metaNode = card.querySelector('[data-account-usage-meta]');
-      const detailNode = card.querySelector('[data-account-usage-detail]');
-
-      if (valueNode) {
-        valueNode.textContent = nextState.value;
-      }
-      if (metaNode) {
-        metaNode.textContent = nextState.meta;
-      }
-      if (detailNode) {
-        detailNode.textContent = nextState.detail;
-      }
-      const meterNode = card.querySelector('[data-account-usage-meter]');
-      if (meterNode) {
-        meterNode.style.setProperty('--al-level', String(nextState.level || 0));
-      }
-    });
-  }
+  // Plan/quota cards with their LED meters: usage-view.js.
+  const usageView = window.AudioLinterUsageView;
 
   async function refreshUsageCards() {
     const response = await fetch(`${restBaseUrl}audiolinter/v1/account/usage`, {
@@ -800,7 +707,7 @@ let dashboardPollInFlight = false;
 
     if (snapshot && typeof snapshot === 'object') {
       accountTier = String(snapshot.tier || '').toLowerCase();
-      updateUsageCards(snapshot);
+      usageView.updateCards(snapshot);
     }
   }
 
@@ -1220,7 +1127,7 @@ let dashboardPollInFlight = false;
         '</span>' +
         '<div class="audiolinter-insights-metrics">' +
         insightsChip('LUFS', audioState.lufs.toFixed(1), lufsBad) +
-        insightsChip('True Peak', audioState.peak.toFixed(1) + ' dBTP', peakBad) +
+        insightsChip('True Peak', formatPeak(audioState.peak, modalTargets.targetPeakMax) + ' dBTP', peakBad) +
         insightsChip('Duration', formatDuration(Number(currentInsights.duration_seconds)), false) +
         insightsChip('Dead-air', String(audioState.deadAir), deadBad) +
         (audioState.hasLra

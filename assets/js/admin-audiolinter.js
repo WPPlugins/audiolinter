@@ -133,6 +133,9 @@
   const FEEDBACK_HOLD_MS = 10000;
   let isStatusLocked = false;
   let lockMessageVisible = false;
+  // True while the lock only covers a running save: no message, and an
+  // analysis started meanwhile (auto-analyze) just waits for the next try.
+  let isSaveLock = false;
   let currentPostId = Number(config.postId || 0);
   let selectedMediaItem = null;
   // Name of the file the current/last analysis ran on, so the result card can
@@ -262,26 +265,9 @@
   let fixedSavedToLibrary = false;
   let lastRenderedMetrics = null;
 
-  // Identity of a result, independent of how it is labelled. The background
-  // poll re-renders the panel every 5 seconds with the caption "Previous
-  // result"; without this, a freshly finished analysis was relabelled as an old
-  // one five seconds later while showing the very same numbers. The caption is
-  // part of the render key, so the changed caption alone forced the repaint.
-  const metricsIdentity = (metrics) => {
-    if (!metrics || typeof metrics !== "object") {
-      return "";
-    }
-    const num = (value) =>
-      typeof value === "number" && isFinite(value) ? value.toFixed(2) : "NA";
-    return [
-      num(metrics.lufs),
-      num(typeof metrics.peak === "number" ? metrics.peak : metrics.peak_dbfs),
-      num(metrics.duration_seconds),
-      metrics.dead_air_incidents === undefined
-        ? "NA"
-        : String(metrics.dead_air_incidents),
-    ].join("|");
-  };
+  // Result-card HTML (chips, actions) and the repaint identity: editor/result-card.js.
+  const resultCard = window.AudioLinterResultCard;
+  const metricsIdentity = resultCard.metricsIdentity;
 
   const buildFixedDownloadUrl = (fixedFile) => {
     if (!fixedFile) {
@@ -296,105 +282,28 @@
     );
   };
 
-  // Action area inside the result card: download (repaired file ready), inline
-  // fix (Pro with quota), disabled + hint (quota spent), or upsell (Free).
-  const buildResultActionsHtml = (evaluation) => {
-    if (currentFixedFile) {
-      const deadAirNote =
-        evaluation && evaluation.deadAir > 0
-          ? '<div class="audiolinter-result__note">' +
-            '<span class="dashicons dashicons-info-outline" aria-hidden="true"></span>' +
-            "<span>Dead-air stays: trim silence in your own editor — the fix only adjusts loudness.</span>" +
-            "</div>"
-          : "";
-      const insertAction = fixedInserted
-        ? '<div class="audiolinter-result__meta">✓ ' +
-          escapeHtml(fixedInsertedNote || "Added to this post.") +
-          "</div>"
-        : '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--insert" data-al-insert>' +
-          '<span class="dashicons dashicons-insert" aria-hidden="true"></span>Insert into post</button>';
-      // Inserting already sideloads into the library, so the extra action only
-      // shows while neither has happened yet.
-      const libraryAction = fixedInserted
-        ? ""
-        : fixedSavedToLibrary
-          ? '<div class="audiolinter-result__meta">✓ Saved to Media Library.</div>'
-          : '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--insert" data-al-save-media>' +
-            '<span class="dashicons dashicons-admin-media" aria-hidden="true"></span>Add to Media Library</button>';
-      const insertError = fixedInsertError
-        ? '<div class="audiolinter-result__note audiolinter-result__note--error">' +
-          '<span class="dashicons dashicons-warning" aria-hidden="true"></span>' +
-          `<span>${escapeHtml(fixedInsertError)}</span></div>`
-        : "";
-      return (
-        '<div class="audiolinter-result__actions">' +
-        '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--download" data-al-download>' +
-        '<span class="dashicons dashicons-download" aria-hidden="true"></span>Download</button>' +
-        insertAction +
-        libraryAction +
-        "</div>" +
-        insertError +
-        deadAirNote
-      );
-    }
-
-    if (!evaluation || evaluation.isWithinTargetRange) {
-      return "";
-    }
-
-    if (!fixTierAllowsFix) {
-      const upgradeHref = checkoutUrl || settingsUrl || "#";
-      const external = checkoutUrl
-        ? ' target="_blank" rel="noopener noreferrer"'
-        : "";
-      return (
-        '<div class="audiolinter-upsell">' +
-        '<span class="audiolinter-upsell__lead">' +
-        '<span class="dashicons dashicons-lock" aria-hidden="true"></span>Repair is a Pro feature</span>' +
-        '<p class="audiolinter-upsell__sub">Normalize loudness automatically and download the repaired file.</p>' +
-        `<a class="audiolinter-action-btn audiolinter-action-btn--fix" href="${escapeHtml(
-          upgradeHref
-        )}"${external}>Upgrade to Pro</a>` +
-        "</div>"
-      );
-    }
-
-    if (!hasUploadSessionForPost) {
-      return "";
-    }
-
-    if (!fixUnlimited && fixRemaining <= 0) {
-      return (
-        '<div class="audiolinter-result__actions">' +
-        '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--fix" disabled>' +
-        '<span class="dashicons dashicons-admin-tools" aria-hidden="true"></span>Fix loudness</button>' +
-        '<div class="audiolinter-result__meta">Daily fix limit reached — resets at midnight.</div>' +
-        "</div>"
-      );
-    }
-
-    return (
-      '<div class="audiolinter-result__actions">' +
-      '<button type="button" class="audiolinter-action-btn audiolinter-action-btn--fix" data-al-fix>' +
-      '<span class="dashicons dashicons-admin-tools" aria-hidden="true"></span>Fix loudness</button>' +
-      "</div>"
-    );
-  };
+  const buildResultActionsHtml = (evaluation) =>
+    resultCard.buildActionsHtml(evaluation, {
+      fixedFile: currentFixedFile,
+      fixedInserted,
+      fixedInsertedNote,
+      fixedSavedToLibrary,
+      fixedInsertError,
+      tierAllowsFix: fixTierAllowsFix,
+      checkoutUrl,
+      settingsUrl,
+      hasUploadSession: hasUploadSessionForPost,
+      fixUnlimited,
+      fixRemaining,
+    });
 
   // ----- U1: structured result card (status pill + 2x2 metric chips + line) --
   const evaluateMetrics = window.AudioLinterEvaluateAnalysisMetrics;
+  const formatPeak = window.AudioLinterFormatPeakDbtp;
   const AudioLinterStatusPillLabel =
     window.AudioLinterStatusPillLabel || ((state) => (state === "green" ? "Within range" : "Needs attention"));
 
-  // severity: "" (neutral) | "warning" (amber) | "bad" (red). Accepts a plain
-  // boolean too (legacy call sites) so `true` maps to "bad".
-  const buildMetricChip = (label, value, severity) => {
-    const severityClass = severity === true ? "bad" : severity;
-    return `<div class="audiolinter-result__chip${severityClass ? ` is-${severityClass}` : ""}">` +
-      `<span class="audiolinter-result__chip-label">${escapeHtml(label)}</span>` +
-      `<span class="audiolinter-result__chip-value">${escapeHtml(value)}</span>` +
-      "</div>";
-  };
+  const buildMetricChip = resultCard.buildMetricChip;
 
   // Renders the finished/previous analysis as a compact card. Caches on the
   // resolved data so the 5s background refresh never re-paints identical state.
@@ -438,7 +347,11 @@
 
     const chips =
       buildMetricChip("LUFS", evaluation.lufs.toFixed(1), lufsBad) +
-      buildMetricChip("True Peak", `${evaluation.peakDbfs.toFixed(1)} dBTP`, peakBad) +
+      buildMetricChip(
+        "True Peak",
+        `${formatPeak(evaluation.peakDbfs, evaluation.targets.targetPeakMax)} dBTP`,
+        peakBad
+      ) +
       buildMetricChip("Duration", formatDuration(evaluation.durationSeconds), false) +
       buildMetricChip("Dead-air", String(evaluation.deadAir), deadAirBad) +
       (evaluation.hasLra
@@ -540,10 +453,14 @@
 
   const lockAnalysisUi = (message) => {
     isStatusLocked = true;
+    isSaveLock = !message;
     uploadButton.disabled = true;
     fileInput.disabled = true;
     mediaButton.disabled = true;
-    spinnerEl.classList.add("is-hidden");
+    // A save can happen while an analysis runs; its spinner stays.
+    if (!isProcessing) {
+      spinnerEl.classList.add("is-hidden");
+    }
     if (message) {
       setFeedback("red", message);
       lockMessageVisible = true;
@@ -552,6 +469,7 @@
 
   const unlockAnalysisUi = () => {
     isStatusLocked = false;
+    isSaveLock = false;
     if (!isProcessing) {
       uploadButton.disabled = false;
       fileInput.disabled = false;
@@ -611,159 +529,8 @@
 
   const uploadMaxFileSizeBytes = Number(config.uploadMaxFileSizeBytes || 0);
 
-  const buildUsageCardState = (snapshot, cardType) => {
-    const resetAtRaw = typeof snapshot?.reset_at === "string" ? snapshot.reset_at : "";
-    const resetDate = resetAtRaw ? new Date(resetAtRaw) : null;
-    const resetLabel =
-      resetDate && !Number.isNaN(resetDate.getTime())
-        ? `Resets at ${resetDate.toLocaleString()}.`
-        : "Resets daily.";
-
-    if (cardType === "plan") {
-      const tier = String(snapshot?.tier || "free").toLowerCase();
-      const planLabels = {
-        free: "Free plan",
-        pro: "Pro plan",
-        enterprise: "Enterprise plan",
-      };
-
-      return {
-        value: planLabels[tier] || "Free plan",
-        meta: String(snapshot?.site_url || "Connected to your current WordPress site."),
-        detail: resetLabel,
-      };
-    }
-
-    const entry = snapshot && typeof snapshot === "object" ? snapshot[cardType] : null;
-    if (!entry || typeof entry !== "object") {
-      return {
-        value: "Not available",
-        meta: "Usage data could not be loaded right now.",
-        detail: resetLabel,
-      };
-    }
-
-    if (entry.unlimited) {
-      return {
-        value: "Unlimited",
-        meta: "No daily cap is enforced for this action.",
-        detail: resetLabel,
-      };
-    }
-
-    const used = Number(entry.used ?? 0);
-    const limit = Number(entry.limit ?? 0);
-    const bonusUnits = Number(entry.bonus_units ?? 0);
-    const remaining = Number(entry.remaining ?? 0);
-
-    if (bonusUnits > 0) {
-      return {
-        value: `${remaining} available / ${limit} base`,
-        meta: `${bonusUnits} bonus granted today, ${used} used`,
-        detail: resetLabel,
-      };
-    }
-
-    return {
-      value: `${used} / ${limit} used`,
-      meta: `${remaining} remaining today`,
-      detail: resetLabel,
-    };
-  };
-
-  const updateUsageCards = (snapshot) => {
-    document.querySelectorAll("[data-account-usage-card]").forEach((card) => {
-      const cardType = String(card.getAttribute("data-account-usage-card") || "").trim();
-      if (!cardType) {
-        return;
-      }
-
-      const nextState = buildUsageCardState(snapshot, cardType);
-      const valueNode = card.querySelector("[data-account-usage-value]");
-      const metaNode = card.querySelector("[data-account-usage-meta]");
-      const detailNode = card.querySelector("[data-account-usage-detail]");
-
-      if (valueNode) {
-        valueNode.textContent = nextState.value;
-      }
-      if (metaNode) {
-        metaNode.textContent = nextState.meta;
-      }
-      if (detailNode) {
-        detailNode.textContent = nextState.detail;
-      }
-    });
-
-    updateUsageSummaryLine(snapshot);
-  };
-
-  // Recompute a stat chip's colour from remaining/limit (mirrors PHP statColorClass):
-  // >=50% left = green, 20-50% = orange, <20% = red.
-  const statChipColorClass = (remaining, limit) => {
-    if (!limit || limit <= 0) {
-      return "is-ok";
-    }
-    const ratio = remaining / limit;
-    if (ratio < 0.2) {
-      return "is-bad";
-    }
-    if (ratio < 0.5) {
-      return "is-warn";
-    }
-    return "is-ok";
-  };
-
-  // Patch one stat chip in place (number, colour, tooltip) — no DOM teardown, no flash.
-  const applyStatChip = (action, entry, unitLabel) => {
-    const node = document.querySelector(
-      `.audiolinter-stat[data-al-stat="${action}"]`
-    );
-    if (!node || !entry || typeof entry !== "object") {
-      return;
-    }
-    const numNode = node.querySelector(".audiolinter-stat__n");
-    node.classList.remove("is-ok", "is-warn", "is-bad");
-
-    if (entry.unlimited) {
-      if (numNode) {
-        numNode.textContent = "∞";
-      }
-      node.classList.add("is-ok");
-      const unlimitedTip = `Unlimited ${unitLabel.toLowerCase()} today`;
-      node.setAttribute("data-tip", unlimitedTip);
-      node.setAttribute("aria-label", unlimitedTip);
-      return;
-    }
-
-    const remaining = Number(entry.remaining ?? 0);
-    const limit = Number(entry.limit ?? 0);
-    if (numNode) {
-      numNode.textContent = String(remaining);
-    }
-    node.classList.add(statChipColorClass(remaining, limit));
-    const tip = `${remaining} of ${limit} ${unitLabel.toLowerCase()} left today`;
-    node.setAttribute("data-tip", tip);
-    node.setAttribute("aria-label", tip);
-    node.setAttribute("data-remaining", String(remaining));
-    node.setAttribute("data-limit", String(limit));
-  };
-
-  // Editor usage chips: refresh plan label + analyses/fixes counts and colours.
-  const updateUsageSummaryLine = (snapshot) => {
-    if (!snapshot || typeof snapshot !== "object") {
-      return;
-    }
-    const planNode = document.querySelector(
-      '.audiolinter-stat[data-al-stat="plan"]'
-    );
-    if (planNode) {
-      const tier = String(snapshot.tier || "free").toLowerCase();
-      planNode.textContent =
-        tier === "pro" ? "Pro" : tier === "enterprise" ? "Enterprise" : "Free";
-    }
-    applyStatChip("analysis", snapshot.analysis, "Analyses");
-    applyStatChip("fix", snapshot.fix, "Fixes");
-  };
+  // Plan/quota cards and stat chips: usage-view.js.
+  const usageView = window.AudioLinterUsageView;
 
   const refreshUsageCards = async () => {
     const response = await fetch(`${restBaseUrl}audiolinter/v1/account/usage`, {
@@ -782,7 +549,8 @@
       payload && typeof payload === "object" && payload.data ? payload.data : payload;
 
     if (snapshot && typeof snapshot === "object") {
-      updateUsageCards(snapshot);
+      usageView.updateCards(snapshot);
+      usageView.updateStatChips(snapshot);
     }
   };
 
@@ -1203,6 +971,9 @@
     if (isProcessing) {
       return;
     }
+    if (isStatusLocked && isSaveLock) {
+      return;
+    }
     if (isStatusLocked || Number(currentPostId || 0) <= 0) {
       setFeedback(
         "red",
@@ -1571,7 +1342,7 @@
       await saveResultToWordPress(null, null, { fixResult }).catch(() => {});
       if (!fixUnlimited && fixRemaining > 0) {
         fixRemaining -= 1;
-        applyStatChip(
+        usageView.applyStatChip(
           "fix",
           { remaining: fixRemaining, limit: fixLimit },
           "Fixes"
@@ -1961,18 +1732,25 @@
       return;
     }
 
-    const currentStatus = editor.getEditedPostAttribute("status");
-    const isSaving = editor.isSavingPost();
+    const decision = window.AudioLinterEditorLock.decide({
+      status: editor.getEditedPostAttribute("status"),
+      // Autosaves change neither status nor post id; locking for them only
+      // made the buttons flicker every minute.
+      isSaving: editor.isSavingPost() === true && editor.isAutosavingPost() !== true,
+      consent: legalConsentGranted,
+    });
 
-    if (currentStatus === "auto-draft" || isSaving === true) {
-      lockAnalysisUi(
-        "⚠️ Please save this post as a draft first before starting the audio analysis."
-      );
-      return;
-    }
-
-    if (!legalConsentGranted) {
-      lockAnalysisUi(buildConsentMessage());
+    if (decision.disabled) {
+      if (decision.reason === "consent") {
+        lockAnalysisUi(buildConsentMessage());
+      } else if (decision.reason === "draft") {
+        lockAnalysisUi(
+          "⚠️ Please save this post as a draft first before starting the audio analysis."
+        );
+      } else if (!isStatusLocked) {
+        // Saving: controls off for the moment, the panel keeps its content.
+        lockAnalysisUi(null);
+      }
       return;
     }
 

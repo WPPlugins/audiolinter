@@ -6,7 +6,7 @@
  * Plugin Name: AudioLinter – Podcast Loudness Check & Audio Normalization
  * Plugin URI: https://audiolinter.com
  * Description: Check podcast loudness (LUFS) and normalize audio to broadcast targets — inside the WordPress editor.
- * Version: 1.0.37
+ * Version: 1.0.38
  * Author: SchweizerleLab
  * Text Domain: audiolinter
  * Domain Path: /languages
@@ -22,6 +22,11 @@ require_once plugin_dir_path(__FILE__) . 'includes/core/class-audiolinter-data-m
 require_once plugin_dir_path(__FILE__) . 'includes/api/class-audiolinter-api-client.php';
 require_once plugin_dir_path(__FILE__) . 'includes/api/class-audiolinter-rest-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/services/class-audiolinter-upload-service.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-support-dialog.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-usage-view.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-settings-page.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-help-page.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-editor-panel.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin/class-audiolinter-admin-ui.php';
 
 class_alias(\AudioLinter\Core\DataManager::class, 'AudioLinter_Data_Manager');
@@ -30,7 +35,7 @@ class_alias(\AudioLinter\Api\RestApi::class, 'AudioLinter_REST_API');
 class_alias(\AudioLinter\Services\UploadService::class, 'AudioLinter_Upload_Service');
 class_alias(\AudioLinter\Admin\AdminUi::class, 'AudioLinter_Admin_UI');
 
-const AUDIOLINTER_VERSION = '1.0.37';
+const AUDIOLINTER_VERSION = '1.0.38';
 const AUDIOLINTER_OPTION_ACTIVE_POST_TYPES = 'audiolinter_active_post_types';
 const AUDIOLINTER_OPTION_BACKEND_URL = 'audiolinter_backend_url';
 const AUDIOLINTER_OPTION_AUTO_ANALYZE = 'audiolinter_auto_analyze';
@@ -61,7 +66,10 @@ function audiolinter_bootstrap(): void
     $apiClient = new \AudioLinter\Api\ApiClient();
     $uploadService = new \AudioLinter\Services\UploadService($apiClient);
     $restApi = new \AudioLinter\Api\RestApi($apiClient, $uploadService, $dataManager);
-    $adminUi = new \AudioLinter\Admin\AdminUi(__FILE__, $dataManager, $apiClient);
+    $usageView = new \AudioLinter\Admin\UsageView($apiClient);
+    $supportDialog = new \AudioLinter\Admin\SupportDialog($dataManager);
+    $adminUi = new \AudioLinter\Admin\AdminUi(__FILE__, $dataManager, $usageView, $supportDialog);
+    $editorPanel = new \AudioLinter\Admin\EditorPanel($dataManager, $usageView, $supportDialog);
 
     add_action('rest_api_init', array($restApi, 'registerRoutes'));
     add_action(
@@ -81,7 +89,8 @@ function audiolinter_bootstrap(): void
         array($adminUi, 'addPluginActionLinks')
     );
     add_action('admin_notices', array($adminUi, 'renderSetupNotice'));
-    add_action('add_meta_boxes', array($adminUi, 'addMetaBox'));
+    add_action('add_meta_boxes', array($editorPanel, 'addMetaBox'));
+    add_action('admin_footer', array($editorPanel, 'renderBlockEditorPanel'));
     add_action('admin_enqueue_scripts', array($adminUi, 'enqueueAdminAssets'));
 
     foreach ($dataManager->getActivePostTypes() as $postType) {
