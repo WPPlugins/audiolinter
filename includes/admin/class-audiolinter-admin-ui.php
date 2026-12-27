@@ -1218,6 +1218,47 @@ class AdminUi
         );
 
         wp_enqueue_script(
+            'audiolinter-analysis-messages',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/analysis-messages.js',
+            array(),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
+            'audiolinter-editor-api',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/editor-api.js',
+            array(),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
+            'audiolinter-editor-state',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/editor-state.js',
+            array(),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        // Both flows read AudioLinterEditorState when they load.
+        wp_enqueue_script(
+            'audiolinter-analysis-flow',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/analysis-flow.js',
+            array('audiolinter-editor-state'),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
+            'audiolinter-fix-flow',
+            plugin_dir_url($this->pluginFile) . 'assets/js/editor/fix-flow.js',
+            array('audiolinter-editor-state'),
+            AUDIOLINTER_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
             'audiolinter-admin-js',
             plugin_dir_url($this->pluginFile)
                 . 'assets/js/admin-audiolinter.js',
@@ -1227,6 +1268,11 @@ class AdminUi
                 'audiolinter-editor-lock',
                 'audiolinter-usage-view',
                 'audiolinter-result-card',
+                'audiolinter-analysis-messages',
+                'audiolinter-editor-api',
+                'audiolinter-editor-state',
+                'audiolinter-analysis-flow',
+                'audiolinter-fix-flow',
             ),
             AUDIOLINTER_VERSION,
             true

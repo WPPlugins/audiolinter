@@ -4,7 +4,7 @@ Tags: podcast, audio, loudness, normalize, lufs
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.38
+Stable tag: 1.0.39
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,13 @@ Privacy Policy: https://audiolinter.com/datenschutz
 The admin screens use three typefaces, bundled with the plugin and served from your own site (no request to Google Fonts): Big Shoulders, Barlow and Caveat Brush, each under the SIL Open Font License 1.1. The licence texts are in `assets/fonts/`.
 
 == Changelog ==
+
+= 1.0.39 =
+
+* New: after a fresh check or a repair, the loudness screen in the editor draws its notes like a pencil on the console: circles round the problem spots, then the notes are written in. Stored results and "reduce motion" settings show them right away.
+* Fixed: a completely level recording showed no trace on the loudness screen.
+* Fixed: cancelling an analysis that had resumed after reloading the editor reported "Analysis failed", and the next upload stopped straight away. It now says the analysis was cancelled, and the next one runs.
+* Changed: the editor's analysis and repair code is split into smaller, tested parts. Nothing changes in how it works.
 
 = 1.0.38 =
 
@@ -245,6 +252,10 @@ The admin screens use three typefaces, bundled with the plugin and served from y
 * Continued refinement of usage, support, and settings experiences.
 
 == Upgrade Notice ==
+
+= 1.0.39 =
+
+The loudness screen pencils its notes in after a check, and cancelling a resumed analysis no longer reports a failure.
 
 = 1.0.38 =
 

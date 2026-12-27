@@ -41,6 +41,9 @@
   var NOTE_CLEARANCE_X = 0.3;
   var NOTE_CLEARANCE_Y = 0.2;
 
+  // Room around the glass for the glow, in viewBox units.
+  var GLOW_MARGIN = 20;
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -296,9 +299,14 @@
    *
    * `options.compact` is the overview's channel strip: trace and band only,
    * one note (the worst problem, or the praise), no captions.
+   *
+   * `options.draw` is for a result that has just come in: the pencil circles
+   * and writes the notes one after another (admin-audiolinter.css; with
+   * reduced motion they simply appear). Stored results are shown at once.
    */
   function render(container, data, target, labels, options) {
     var compact = Boolean(options && options.compact);
+    var draw = Boolean(options && options.draw);
     var view = fromHistory(data.history, data.deadAir, data.duration);
     while (container.firstChild) container.removeChild(container.firstChild);
     if (view.contour.length < 2) {
@@ -306,6 +314,7 @@
       return false;
     }
     container.hidden = false;
+    container.classList.toggle("audiolinter-screen--draw", draw);
     instance += 1;
     var id = "al-screen-" + instance;
     var scale = scaleFor(target);
@@ -329,7 +338,16 @@
       "aria-label": summary,
     });
     var defs = svg("defs", {});
-    var glow = svg("filter", { id: id + "-glow", x: "-5%", y: "-20%", width: "110%", height: "140%" });
+    // In screen units, not the shape's box: a flat trace has a box of zero
+    // height, and a filter region relative to it would cut the trace away.
+    var glow = svg("filter", {
+      id: id + "-glow",
+      filterUnits: "userSpaceOnUse",
+      x: String(-GLOW_MARGIN),
+      y: String(-GLOW_MARGIN),
+      width: String(WIDTH + 2 * GLOW_MARGIN),
+      height: String(HEIGHT + 2 * GLOW_MARGIN),
+    });
     glow.appendChild(svg("feGaussianBlur", { stdDeviation: "3", result: "blur" }));
     var merge = svg("feMerge", {});
     merge.appendChild(svg("feMergeNode", { in: "blur" }));
@@ -350,9 +368,16 @@
       points: tracePoints(view.contour, view.duration, scale, view.step),
       filter: "url(#" + id + "-glow)",
     }));
-    placed.forEach(function (item) {
+    placed.forEach(function (item, index) {
       if (item.mark) {
-        chart.appendChild(svg("path", { class: "audiolinter-screen__stroke", d: item.mark, filter: "url(#" + id + "-wax)" }));
+        var stroke = svg("path", {
+          class: "audiolinter-screen__stroke",
+          d: item.mark,
+          pathLength: "1",
+          filter: "url(#" + id + "-wax)",
+        });
+        stroke.style.setProperty("--al-note-index", String(index));
+        chart.appendChild(stroke);
       }
     });
     container.appendChild(chart);
@@ -366,6 +391,7 @@
       text.style.left = (item.left * 100).toFixed(1) + "%";
       text.style.top = (item.top * 100).toFixed(1) + "%";
       text.style.setProperty("--al-note-tilt", (index % 2 === 0 ? -3 : 2) + "deg");
+      text.style.setProperty("--al-note-index", String(index));
       text.setAttribute("aria-hidden", "true");
       container.appendChild(text);
     });

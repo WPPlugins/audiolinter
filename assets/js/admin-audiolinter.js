@@ -4,8 +4,6 @@
   const restBaseUrl = (config.wpRestBaseUrl || "/wp-json/").replace(/\/?$/, "/");
   const POLL_INTERVAL_MS = 3000;
   const MAX_POLL_ATTEMPTS = 60;
-  const BACKEND_UNREACHABLE_MESSAGE =
-    "Critical error: The audio backend is unreachable. Please contact the administrator.";
   const autoAnalyzeEnabled =
     config.autoAnalyze === true ||
     config.autoAnalyze === 1 ||
@@ -34,7 +32,7 @@
 
   // Draw the loudness screen from a result (or the stored history on load).
   // The target band is the middle of the accepted range, its width the range.
-  const renderScreen = (metrics, targetRange) => {
+  const renderScreen = (metrics, targetRange, drawNotes = false) => {
     const screen = window.AudioLinterScreen;
     const labels = window.AudioLinterScreenL10n;
     if (!screenEl || !screen || !labels || !metrics) {
@@ -53,7 +51,8 @@
         duration: metrics.duration_seconds,
       },
       { lufs: (min + max) / 2, toleranceLu: (max - min) / 2 },
-      labels
+      labels,
+      { draw: drawNotes }
     );
   };
 
@@ -78,7 +77,14 @@
     "[data-audiolinter-dropzone-filename]"
   );
 
-  if (!fileInput || !uploadButton || !mediaButton || !feedbackEl || !spinnerEl) {
+  if (
+    !fileInput ||
+    !uploadButton ||
+    !mediaButton ||
+    !feedbackEl ||
+    !spinnerEl ||
+    !window.AudioLinterEditorState
+  ) {
     return;
   }
 
@@ -120,28 +126,35 @@
     });
   }
 
-  let isProcessing = false;
-  // Set by the Cancel button and read by both phases of a run: the uploader
-  // checks it between parts, the task monitor at every poll.
-  let cancelRequested = false;
-  let cancelRefunded = false;
-  let activeUploader = null;
-  // A message the user just caused (cancellation) must stay readable. Without
-  // this the next background poll repainted the previous result over it within
-  // a couple of seconds and the user never learned whether the unit came back.
-  let holdFeedbackUntil = 0;
+  // ----- Fix availability, read once from the metabox root data-* ----------
+  const metaBoxRoot = document.querySelector(".audiolinter-meta-box");
+  const readRootFlag = (name) =>
+    metaBoxRoot ? metaBoxRoot.getAttribute(name) === "1" : false;
+  const editorTier = String(
+    (metaBoxRoot && metaBoxRoot.getAttribute("data-tier")) || "free"
+  ).toLowerCase();
+  const fixLimit = metaBoxRoot
+    ? Number(metaBoxRoot.getAttribute("data-fix-limit")) || 0
+    : 0;
+  const fixUnlimited = readRootFlag("data-fix-unlimited");
+  const fixTierAllowsFix =
+    (editorTier === "pro" || editorTier === "enterprise") &&
+    (fixUnlimited || fixLimit > 0);
+  const checkoutUrl = String(config.checkoutUrl || "").trim();
+
+  // Everything the panel and its flows change while the editor is open, in
+  // one object: editor/editor-state.js.
+  const editorState = window.AudioLinterEditorState.createEditorState({
+    postId: config.postId,
+    analyzedFilename: config.analyzedFilename,
+    fixRemaining: metaBoxRoot ? metaBoxRoot.getAttribute("data-fix-remaining") : 0,
+    hasUploadSession: readRootFlag("data-has-upload-session"),
+    // The persisted fix artifact, so Download/Insert survive a reload.
+    fixedFile: wrapperEl ? wrapperEl.dataset.fixedFile : "",
+    fixedFilename: wrapperEl ? wrapperEl.dataset.fixedFilename : "",
+  });
+  // How long a message the user just caused (a cancellation) stays up.
   const FEEDBACK_HOLD_MS = 10000;
-  let isStatusLocked = false;
-  let lockMessageVisible = false;
-  // True while the lock only covers a running save: no message, and an
-  // analysis started meanwhile (auto-analyze) just waits for the next try.
-  let isSaveLock = false;
-  let currentPostId = Number(config.postId || 0);
-  let selectedMediaItem = null;
-  // Name of the file the current/last analysis ran on, so the result card can
-  // show "what was analyzed". Seeds from the server (previous result on load),
-  // then updated to the live selection when a new analysis starts.
-  let lastAnalyzedFilename = String(config.analyzedFilename || "").trim();
   const supportUrl = String(config.supportUrl || "").trim();
   const settingsUrl = String(config.settingsUrl || "").trim();
   const legalConsentMessage = String(
@@ -158,20 +171,19 @@
   };
 
   const setLoading = (isLoading) => {
-    isProcessing = isLoading;
+    editorState.isProcessing = isLoading;
     uploadButton.disabled = isLoading;
     fileInput.disabled = isLoading;
     mediaButton.disabled = isLoading;
     spinnerEl.classList.toggle("is-hidden", !isLoading);
   };
 
-  // Cache key of whatever is currently painted into #audiolinter-feedback. Both
-  // the text/error renderer (setFeedback) and the structured result card share
-  // it so repeated polls/refreshes that resolve to the same content skip the
-  // DOM write — rewriting innerHTML on every tick caused a visible "refresh
-  // flash". The live progress bar patches nodes in place (see editorProgress)
-  // and clears this key so the next text/card render always repaints.
-  let lastRenderKey = null;
+  // editorState.lastRenderKey is the cache key of whatever is painted into
+  // #audiolinter-feedback. The text renderer (setFeedback) and the result card
+  // share it so polls that resolve to the same content skip the DOM write —
+  // rewriting innerHTML on every tick caused a visible "refresh flash". The
+  // live progress bar patches nodes in place (see editorProgress) and sets the
+  // key so the next text/card render always repaints.
 
   // Shared with audiolinter-core.js; the local fallback keeps this file safe if
   // core is ever not enqueued on a screen (AUD-C-002).
@@ -222,11 +234,11 @@
     }
 
     const nextKey = `text|${state || ""}|${html}`;
-    if (nextKey === lastRenderKey) {
+    if (nextKey === editorState.lastRenderKey) {
       // Identical to what is already on screen — skip the DOM write (no flash).
       return;
     }
-    lastRenderKey = nextKey;
+    editorState.lastRenderKey = nextKey;
 
     feedbackEl.className = "audiolinter-feedback";
     if (state) {
@@ -234,36 +246,6 @@
     }
     feedbackEl.innerHTML = html;
   };
-
-  // ----- Inline fix flow: availability read from the metabox root data-* ------
-  const metaBoxRoot = document.querySelector(".audiolinter-meta-box");
-  const readRootFlag = (name) =>
-    metaBoxRoot ? metaBoxRoot.getAttribute(name) === "1" : false;
-  const editorTier = String(
-    (metaBoxRoot && metaBoxRoot.getAttribute("data-tier")) || "free"
-  ).toLowerCase();
-  const fixLimit = metaBoxRoot
-    ? Number(metaBoxRoot.getAttribute("data-fix-limit")) || 0
-    : 0;
-  let fixRemaining = metaBoxRoot
-    ? Number(metaBoxRoot.getAttribute("data-fix-remaining")) || 0
-    : 0;
-  const fixUnlimited = readRootFlag("data-fix-unlimited");
-  let hasUploadSessionForPost = readRootFlag("data-has-upload-session");
-  const fixTierAllowsFix =
-    (editorTier === "pro" || editorTier === "enterprise") &&
-    (fixUnlimited || fixLimit > 0);
-  const checkoutUrl = String(config.checkoutUrl || "").trim();
-
-  // Restore the persisted fix artifact so Download/Insert survive a reload.
-  let currentFixedFile = wrapperEl ? String(wrapperEl.dataset.fixedFile || "") : "";
-  let currentFixedFilename = wrapperEl ? String(wrapperEl.dataset.fixedFilename || "") : "";
-  let isFixRunning = false;
-  let fixedInserted = false;
-  let fixedInsertedNote = "";
-  let fixedInsertError = "";
-  let fixedSavedToLibrary = false;
-  let lastRenderedMetrics = null;
 
   // Result-card HTML (chips, actions) and the repaint identity: editor/result-card.js.
   const resultCard = window.AudioLinterResultCard;
@@ -284,17 +266,17 @@
 
   const buildResultActionsHtml = (evaluation) =>
     resultCard.buildActionsHtml(evaluation, {
-      fixedFile: currentFixedFile,
-      fixedInserted,
-      fixedInsertedNote,
-      fixedSavedToLibrary,
-      fixedInsertError,
+      fixedFile: editorState.fixedFile,
+      fixedInserted: editorState.fixedInserted,
+      fixedInsertedNote: editorState.fixedInsertedNote,
+      fixedSavedToLibrary: editorState.fixedSavedToLibrary,
+      fixedInsertError: editorState.fixedInsertError,
       tierAllowsFix: fixTierAllowsFix,
       checkoutUrl,
       settingsUrl,
-      hasUploadSession: hasUploadSessionForPost,
+      hasUploadSession: editorState.hasUploadSession,
       fixUnlimited,
-      fixRemaining,
+      fixRemaining: editorState.fixRemaining,
     });
 
   // ----- U1: structured result card (status pill + 2x2 metric chips + line) --
@@ -307,6 +289,8 @@
 
   // Renders the finished/previous analysis as a compact card. Caches on the
   // resolved data so the 5s background refresh never re-paints identical state.
+  // `options.drawNotes` is only for a result that has just arrived (analysis or
+  // repair): the screen then pencils its notes in instead of showing them.
   const renderResultCard = (metrics, options = {}) => {
     const evaluation =
       typeof evaluateMetrics === "function" ? evaluateMetrics(metrics) : null;
@@ -324,7 +308,7 @@
     const lufsBad = !evaluation.isWithinTargetRange;
     const lraSeverity = evaluation.lraTier === "high" ? "bad" : (evaluation.lraTier === "warning" ? "warning" : "");
 
-    lastRenderedMetrics = metrics;
+    editorState.lastRenderedMetrics = metrics;
     const actionsHtml = buildResultActionsHtml(evaluation);
 
     const nextKey = [
@@ -340,10 +324,10 @@
       evaluation.recommendation,
       actionsHtml,
     ].join("|");
-    if (nextKey === lastRenderKey) {
+    if (nextKey === editorState.lastRenderKey) {
       return true;
     }
-    lastRenderKey = nextKey;
+    editorState.lastRenderKey = nextKey;
 
     const chips =
       buildMetricChip("LUFS", evaluation.lufs.toFixed(1), lufsBad) +
@@ -376,10 +360,14 @@
         : "") +
       actionsHtml +
       "</div>";
-    renderScreen(metrics, {
-      min: evaluation.targets.targetLufsMin,
-      max: evaluation.targets.targetLufsMax,
-    });
+    renderScreen(
+      metrics,
+      {
+        min: evaluation.targets.targetLufsMin,
+        max: evaluation.targets.targetLufsMax,
+      },
+      Boolean(options.drawNotes)
+    );
     return true;
   };
 
@@ -393,7 +381,7 @@
       if (!root) {
         // Taking over the surface from a text/card render — rebuild once and
         // drop the shared cache key so the next render repaints cleanly.
-        lastRenderKey = "progress";
+        editorState.lastRenderKey = "progress";
         feedbackEl.className = "audiolinter-feedback state-orange";
         feedbackEl.innerHTML =
           '<div class="audiolinter-progress" role="status" aria-live="polite">' +
@@ -452,33 +440,33 @@
   };
 
   const lockAnalysisUi = (message) => {
-    isStatusLocked = true;
-    isSaveLock = !message;
+    editorState.isStatusLocked = true;
+    editorState.isSaveLock = !message;
     uploadButton.disabled = true;
     fileInput.disabled = true;
     mediaButton.disabled = true;
     // A save can happen while an analysis runs; its spinner stays.
-    if (!isProcessing) {
+    if (!editorState.isProcessing) {
       spinnerEl.classList.add("is-hidden");
     }
     if (message) {
       setFeedback("red", message);
-      lockMessageVisible = true;
+      editorState.lockMessageVisible = true;
     }
   };
 
   const unlockAnalysisUi = () => {
-    isStatusLocked = false;
-    isSaveLock = false;
-    if (!isProcessing) {
+    editorState.isStatusLocked = false;
+    editorState.isSaveLock = false;
+    if (!editorState.isProcessing) {
       uploadButton.disabled = false;
       fileInput.disabled = false;
       mediaButton.disabled = false;
       spinnerEl.classList.add("is-hidden");
     }
-    if (lockMessageVisible) {
+    if (editorState.lockMessageVisible) {
       setFeedback(null, "");
-      lockMessageVisible = false;
+      editorState.lockMessageVisible = false;
     }
   };
 
@@ -493,10 +481,6 @@
 
   const resetFeedbackForReanalyze = () => {
     setFeedback(null, "");
-  };
-
-  const isBackendFetchError = (error) => {
-    return error instanceof TypeError && /failed to fetch/i.test(String(error.message));
   };
 
   const parseJsonSafely = window.AudioLinterParseJsonSafely;
@@ -522,10 +506,29 @@
     typeof AudioLinterFormatBytes !== "function" ||
     typeof AudioLinterResolveApiError !== "function" ||
     typeof AudioLinterBuildAnalysisFeedback !== "function" ||
-    !upsellManager
+    !upsellManager ||
+    !window.AudioLinterAnalysisMessages ||
+    !window.AudioLinterEditorApi ||
+    !window.AudioLinterAnalysisFlow ||
+    !window.AudioLinterFixFlow
   ) {
     return;
   }
+
+  // What the panel says and the selection checks: editor/analysis-messages.js.
+  // Calls to the plugin's REST routes: editor/editor-api.js.
+  const messages = window.AudioLinterAnalysisMessages;
+  const { BACKEND_UNREACHABLE_MESSAGE, isBackendFetchError } = messages;
+  const editorApi = window.AudioLinterEditorApi.createEditorApi({
+    restBaseUrl,
+    restNonce: config.wpRestNonce || config.nonce || "",
+    saveNonce: config.nonce,
+    ajaxUrl: typeof ajaxurl === "undefined" ? "" : ajaxurl,
+    pendingTaskNonce: audiolinterData.pendingTaskNonce || "",
+    fetch: (...args) => window.fetch(...args),
+    parseJson: parseJsonSafely,
+    buildRoute: window.AudioLinterBuildRestRoute,
+  });
 
   const uploadMaxFileSizeBytes = Number(config.uploadMaxFileSizeBytes || 0);
 
@@ -533,22 +536,8 @@
   const usageView = window.AudioLinterUsageView;
 
   const refreshUsageCards = async () => {
-    const response = await fetch(`${restBaseUrl}audiolinter/v1/account/usage`, {
-      method: "GET",
-      headers: {
-        "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Usage could not be loaded.");
-    }
-
-    const payload = await parseJsonSafely(response);
-    const snapshot =
-      payload && typeof payload === "object" && payload.data ? payload.data : payload;
-
-    if (snapshot && typeof snapshot === "object") {
+    const snapshot = await editorApi.fetchUsage();
+    if (snapshot) {
       usageView.updateCards(snapshot);
       usageView.updateStatChips(snapshot);
     }
@@ -592,37 +581,9 @@
     return payload;
   };
 
-  const saveResultToWordPress = (data, fileUrl = null, options = {}) => {
-    const bodyPayload = { post_id: config.postId };
-    if (data) { bodyPayload.qc_result = data; }
-    if (fileUrl) { bodyPayload.file_url = fileUrl; }
-    if (options.clearPending) { bodyPayload.clear_pending = true; }
-    if (options.fixResult) { bodyPayload.fix_result = options.fixResult; }
-
-    return fetch(restBaseUrl + 'audiolinter/v1/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce },
-        body: JSON.stringify(bodyPayload)
-    });
-  };
-
-  // Put the stored fix status back to "fixed" after a re-analysis that never
-  // completed. The repaired file itself is unaffected — only the transient
-  // status needs clearing, and setFixArtifact merges, so resending the file
-  // reference leaves the rest of the artifact intact.
-  const clearReanalyzingStatus = async () => {
-    if (!currentFixedFile) {
-      return;
-    }
-
-    await saveResultToWordPress(null, null, {
-      fixResult: {
-        status: "success",
-        fix_status: "fixed",
-        fixed_file: currentFixedFile,
-      },
-    }).catch(() => {});
-  };
+  // options: { clearPending, fixResult }
+  const saveResultToWordPress = (data, fileUrl = null, options = {}) =>
+    editorApi.saveResult({ postId: config.postId, data, fileUrl, ...options });
 
   const uploadApiClient = new AudioLinterUploadApiClient({
     restBaseUrl: (config.wpRestBaseUrl || "/wp-json/").replace(/\/?$/, "/"),
@@ -633,11 +594,11 @@
     const uploader = new AudioLinterMultipartUploader({
       apiClient: uploadApiClient,
       maxParallelUploads: 4,
-      shouldCancel: () => cancelRequested,
+      shouldCancel: () => editorState.cancelRequested,
       onProgress: ({ percent }) => {
         // Upload occupies the first half of the continuous bar (0-50%); the
         // cloud poll phases fill the remainder.
-        const namePart = lastAnalyzedFilename ? ` ${lastAnalyzedFilename}` : " audio";
+        const namePart = editorState.lastAnalyzedFilename ? ` ${editorState.lastAnalyzedFilename}` : " audio";
         editorProgress.show(
           (Number(percent) || 0) * 0.5,
           `Uploading${namePart} … ${Math.round(percent)}%`
@@ -646,30 +607,21 @@
     });
 
     // Held so Cancel can abort the request that is in flight right now.
-    activeUploader = uploader;
+    editorState.activeUploader = uploader;
     let uploadResult;
     try {
       uploadResult = await uploader.uploadFile({
         file,
-        postId: currentPostId,
+        postId: editorState.postId,
       });
     } finally {
-      activeUploader = null;
+      editorState.activeUploader = null;
     }
 
     return uploadApiClient.startUploadAnalysis({
-      postId: currentPostId,
+      postId: editorState.postId,
       uploadSessionId: uploadResult.uploadSessionId,
     });
-  };
-
-  // Mirrors ALLOWED_UPLOAD_EXTENSIONS in the backend config. Kept here so the
-  // media picker can reject a format before uploading it rather than after.
-  const SUPPORTED_AUDIO_EXTENSIONS = ["MP3", "WAV", "M4A", "AAC"];
-
-  const isSupportedAudioFilename = (filename) => {
-    const extension = String(filename || "").split(".").pop().toUpperCase();
-    return SUPPORTED_AUDIO_EXTENSIONS.includes(extension);
   };
 
   // Read a media-library attachment in the browser, where the admin session
@@ -719,7 +671,7 @@
     }
 
     const importResult = await uploadApiClient.importMediaUpload({
-      postId: currentPostId,
+      postId: editorState.postId,
       sourceUrl: mediaItem.url,
       filename: mediaItem.filename,
       fileSizeBytes: mediaItem.fileSizeBytes,
@@ -736,56 +688,20 @@
     }
 
     return uploadApiClient.startUploadAnalysis({
-      postId: currentPostId,
+      postId: editorState.postId,
       uploadSessionId: importResult.payload.upload_session_id,
     });
   };
 
-  const resolveUploadErrorMessage = (payload, fallbackMessage) => {
-    const error = AudioLinterResolveApiError(payload, fallbackMessage);
+  const resolveUploadErrorMessage = (payload, fallbackMessage) =>
+    messages.uploadErrorMessage(
+      AudioLinterResolveApiError(payload, fallbackMessage),
+      fallbackMessage,
+      AudioLinterFormatBytes(uploadMaxFileSizeBytes)
+    );
 
-    switch (error.code) {
-      case "UPLOAD_TOO_LARGE":
-        return `This file exceeds the maximum upload size of ${AudioLinterFormatBytes(uploadMaxFileSizeBytes)}.`;
-      case "UNSUPPORTED_MEDIA_TYPE":
-        return "This file format is not supported. Please choose an MP3, WAV, M4A, or AAC file.";
-      case "UPLOAD_SESSION_EXPIRED":
-        return "This upload took too long and the secure upload session expired. Please start again.";
-      case "UPLOAD_SESSION_INVALID_STATE":
-        return "This upload is no longer in a valid state. Please restart the analysis from the beginning.";
-      case "OBJECT_STORAGE_UNAVAILABLE":
-      case "OBJECT_STORAGE_DOWNLOAD_FAILED":
-        return "AudioLinter's upload storage is temporarily unavailable. Please try again in a moment.";
-      case "ANALYSIS_ALREADY_STARTED":
-        return "Analysis has already started for this file.";
-      default:
-        return error.message || fallbackMessage;
-    }
-  };
-
-  const notifyWordPressAboutPendingTask = async (taskId, actionType, postId = 0) => {
-    if (!taskId || !actionType || typeof ajaxurl === 'undefined') {
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('action', 'audiolinter_save_pending_task');
-    if (typeof audiolinterData !== 'undefined' && audiolinterData.pendingTaskNonce) {
-      formData.append('nonce', audiolinterData.pendingTaskNonce);
-    }
-    formData.append('task_id', taskId);
-    formData.append('action_type', actionType);
-
-    if (postId > 0) {
-      formData.append('post_id', String(postId));
-    }
-
-    try {
-      await fetch(ajaxurl, { method: 'POST', body: formData });
-    } catch (_error) {
-      // Best-effort persistence for page reloads.
-    }
-  };
+  const notifyWordPressAboutPendingTask = (taskId, actionType, postId = 0) =>
+    editorApi.notifyPendingTask({ taskId, actionType, postId });
 
   const editorTaskMonitor = new AudioLinterTaskMonitor({
     api: new AudioLinterTaskMonitorApi({
@@ -815,27 +731,24 @@
   const AudioLinterTaskCancelledError = window.AudioLinterTaskCancelledError;
 
   const isTaskCancelledError = (error) =>
-    cancelRequested ||
+    editorState.cancelRequested ||
     (AudioLinterTaskCancelledError && error instanceof AudioLinterTaskCancelledError);
 
-  // Say whether the unit came back. "Cancelled" alone leaves the user checking
-  // their quota to find out what it cost them.
+  // The message says whether the unit came back; it stays up past the next poll.
   const buildCancelledMessage = () => {
-    holdFeedbackUntil = Date.now() + FEEDBACK_HOLD_MS;
-    return cancelRefunded
-      ? "Cancelled. The unit was credited back to today's quota."
-      : "Cancelled. Nothing was charged.";
+    editorState.holdFeedbackUntil = Date.now() + FEEDBACK_HOLD_MS;
+    return messages.cancelledMessage(editorState.cancelRefunded);
   };
 
   const requestCancel = async (button) => {
-    if (!isProcessing || cancelRequested) {
+    if (!editorState.isProcessing || editorState.cancelRequested) {
       return;
     }
 
-    cancelRequested = true;
+    editorState.cancelRequested = true;
     editorTaskMonitor.requestCancel();
-    if (activeUploader) {
-      activeUploader.abortActiveRequests();
+    if (editorState.activeUploader) {
+      editorState.activeUploader.abortActiveRequests();
     }
 
     if (button) {
@@ -847,11 +760,11 @@
       // The client already unwraps WordPress's {success, data} envelope, so the
       // refund flag sits at the top level.
       const { payload } = await uploadApiClient.cancelTask({
-        postId: currentPostId,
+        postId: editorState.postId,
       });
       // No pending task recorded means the job never reached the cloud — the
       // upload is being stopped locally and there is nothing to refund.
-      cancelRefunded = Boolean(payload?.refunded);
+      editorState.cancelRefunded = Boolean(payload?.refunded);
     } catch (_error) {
       // The local stop above already happened; a failed call must not leave
       // the editor stuck behind a spinner.
@@ -868,29 +781,10 @@
     requestCancel(cancelButton);
   });
 
-  const fetchBulkStatusForCurrentPost = async () => {
-    const response = await fetch(
-      window.AudioLinterBuildRestRoute(restBaseUrl, `audiolinter/v1/bulk-status?ids=${encodeURIComponent(currentPostId)}`),
-      {
-        method: "GET",
-        headers: {
-          "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
-        },
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Status could not be loaded.");
-    }
-
-    const payload = await parseJsonSafely(response);
-    return payload && typeof payload === "object"
-      ? payload[String(currentPostId)] || null
-      : null;
-  };
+  const fetchBulkStatusForCurrentPost = () => editorApi.fetchPostStatus(editorState.postId);
 
   const hasPendingSelection = () =>
-    Boolean(selectedMediaItem || (fileInput.files && fileInput.files[0]));
+    Boolean(editorState.selectedMediaItem || (fileInput.files && fileInput.files[0]));
 
   const applyEditorStatus = (data) => {
     if (!data || typeof data !== "object") {
@@ -903,19 +797,19 @@
     // result branch below also cleared the selection, so clicking Analyze then
     // reported "Unsupported file format" for a file the user had visibly
     // selected. A poll is not allowed to discard a pending user action.
-    if (isProcessing || hasPendingSelection() || Date.now() < holdFeedbackUntil) {
+    if (editorState.isProcessing || hasPendingSelection() || Date.now() < editorState.holdFeedbackUntil) {
       return;
     }
 
     if (data.status === "processing") {
-      if (!isProcessing) {
+      if (!editorState.isProcessing) {
         setFeedback("orange", "Analysis is still running in the cloud...");
       }
       return;
     }
 
     if (data.status === "error") {
-      if (!isProcessing) {
+      if (!editorState.isProcessing) {
         setFeedback("red", "Analysis failed or was aborted.");
       }
       return;
@@ -929,15 +823,15 @@
     // "Just analyzed" for "Previous result" and call a fresh reading old.
     const identity = metricsIdentity(data);
     const alreadyOnScreen =
-      Boolean(lastRenderedMetrics) &&
+      Boolean(editorState.lastRenderedMetrics) &&
       identity !== "" &&
-      identity === metricsIdentity(lastRenderedMetrics);
+      identity === metricsIdentity(editorState.lastRenderedMetrics);
 
     if (
       !alreadyOnScreen &&
       !renderResultCard(data, {
         caption: "Previous result",
-        filename: lastAnalyzedFilename,
+        filename: editorState.lastAnalyzedFilename,
       })
     ) {
       const feedback = AudioLinterBuildAnalysisFeedback(data, {
@@ -952,7 +846,7 @@
   };
 
   const refreshEditorStatus = async () => {
-    if (Number(currentPostId || 0) <= 0 || isProcessing) {
+    if (Number(editorState.postId || 0) <= 0 || editorState.isProcessing) {
       return;
     }
 
@@ -964,275 +858,6 @@
       applyEditorStatus(data);
     } catch (_error) {
       // Best-effort refresh for cross-screen updates.
-    }
-  };
-
-  const startAnalysis = async () => {
-    if (isProcessing) {
-      return;
-    }
-    if (isStatusLocked && isSaveLock) {
-      return;
-    }
-    if (isStatusLocked || Number(currentPostId || 0) <= 0) {
-      setFeedback(
-        "red",
-        "⚠️ Please save this post as a draft first before starting the audio analysis."
-      );
-      lockMessageVisible = true;
-      return;
-    }
-
-    const file = fileInput.files && fileInput.files[0];
-    const mediaItem = selectedMediaItem;
-    if (!file && !mediaItem) {
-      // Says what is actually wrong. "Unsupported file format" sent people
-      // looking for a problem with their audio when nothing was selected.
-      setFeedback(
-        "red",
-        "Please choose an audio file or pick one from the media library first."
-      );
-      return;
-    }
-
-    if (file && file.name) {
-      lastAnalyzedFilename = String(file.name).trim();
-    } else if (mediaItem && mediaItem.filename) {
-      lastAnalyzedFilename = String(mediaItem.filename).trim();
-    }
-
-    if (file && uploadMaxFileSizeBytes > 0 && file.size > uploadMaxFileSizeBytes) {
-      setFeedback(
-        "red",
-        `Error: This file is too large. Maximum upload size is ${AudioLinterFormatBytes(uploadMaxFileSizeBytes)}.`
-      );
-      return;
-    }
-
-    if (
-      mediaItem &&
-      uploadMaxFileSizeBytes > 0 &&
-      mediaItem.fileSizeBytes > uploadMaxFileSizeBytes
-    ) {
-      setFeedback(
-        "red",
-        `Error: This media library file is too large. Maximum upload size is ${AudioLinterFormatBytes(uploadMaxFileSizeBytes)}.`
-      );
-      return;
-    }
-
-    setLoading(true);
-    editorProgress.show(2, "Preparing upload…");
-    // A fresh analysis creates a new upload session and supersedes any prior
-    // repaired file, so the inline fix becomes available on the new result.
-    currentFixedFile = "";
-    fixedInserted = false;
-    fixedInsertedNote = "";
-    fixedInsertError = "";
-    fixedSavedToLibrary = false;
-    hasUploadSessionForPost = true;
-
-    let analysisSucceeded = false;
-    let quotaExceeded = false;
-    try {
-      const fileUrl = file ? fileInput.value : (mediaItem ? mediaItem.url : "");
-      // Save the file URL to WordPress immediately so it is not lost if the user leaves the page
-      await saveResultToWordPress({ status: 'processing' }, fileUrl);
-
-      let analyzeResponse;
-      let analyzePayload;
-      try {
-        const analyzeResult = file
-          ? await uploadAudioViaStorage(file)
-          : await importMediaAndStartAnalysis(mediaItem);
-        analyzeResponse = analyzeResult.response;
-        analyzePayload = analyzeResult.payload;
-      } catch (error) {
-        if (isBackendFetchError(error)) {
-          setFeedback("red", BACKEND_UNREACHABLE_MESSAGE);
-          return;
-        }
-        throw error;
-      }
-
-      analyzePayload = handleQuotaPayload(
-        analyzeResponse,
-        analyzePayload,
-        {
-        title: "Upgrade to continue analysis",
-        message: "Your free AudioLinter quota is exhausted. Upgrade now to continue analyzing audio files.",
-        }
-      );
-
-      if (analyzeResponse.status === 503) {
-        setFeedback("red", resolveUploadErrorMessage(analyzePayload, "AudioLinter is temporarily unavailable. Please try again shortly."));
-        return;
-      }
-
-      if (analyzeResponse.status === 400 || analyzeResponse.status === 406 || analyzeResponse.status === 422) {
-        setFeedback("red", resolveUploadErrorMessage(analyzePayload, "The selected file could not be prepared for analysis."));
-        return;
-      }
-
-      if (analyzeResponse.status === 401 || analyzeResponse.status === 403) {
-        setFeedback("red", "Error: Your WordPress session is not authorized for audio analysis.");
-        return;
-      }
-
-      if (!analyzeResponse.ok || !analyzePayload.task_id) {
-        throw new Error(resolveUploadErrorMessage(analyzePayload, "The cloud analysis job could not be created."));
-      }
-
-      await notifyWordPressAboutPendingTask(analyzePayload.task_id, 'analyze', currentPostId);
-
-      await saveResultToWordPress(
-        { status: "processing" },
-        fileUrl
-      );
-
-      // Upload finished; hand the bar to the cloud-poll phases. Remaining quota
-      // is reflected in the usage chips (refreshed on completion below).
-      editorProgress.show(50, "Upload complete. Queued in the cloud…");
-
-      let finalResult;
-      try {
-        finalResult = await pollTaskUntilFinished(analyzePayload.task_id);
-      } catch (error) {
-        if (error instanceof AudioLinterQuotaExceededError) {
-          quotaExceeded = true;
-          return;
-        }
-
-        if (isTaskCancelledError(error)) {
-          setFeedback("orange", buildCancelledMessage());
-          return;
-        }
-
-        if (error instanceof Error && error.message === "BACKEND_UNREACHABLE") {
-          setFeedback("red", BACKEND_UNREACHABLE_MESSAGE);
-          return;
-        }
-
-        if (error instanceof Error && error.message === "POLL_TIMEOUT") {
-          setFeedback(
-            "red",
-            "Analysis is taking longer than expected. The file may be very large or could not be processed cleanly."
-          );
-          return;
-        }
-
-        if (error instanceof Error && error.message === "BACKEND_ANALYSIS_FAILURE") {
-          setFeedback("red", "The cloud analysis failed before a usable result was returned.");
-          return;
-        }
-
-        throw error;
-      }
-
-      if (!finalResult || finalResult.status !== "success") {
-        throw new Error(finalResult?.message || "Analysis did not return a valid result.");
-      }
-
-      if (!renderResultCard(finalResult, { caption: "Just analyzed", filename: lastAnalyzedFilename })) {
-        const feedback = AudioLinterBuildAnalysisFeedback(finalResult);
-        setFeedback(feedback.state, feedback.message);
-      }
-
-      // Save the exact original Python result so it matches the webhook payload
-      await saveResultToWordPress(finalResult, null, { clearPending: true });
-      await refreshUsageCards().catch(() => {});
-
-      fileInput.value = "";
-      setDropzoneFilename("");
-      selectedMediaItem = null;
-      analysisSucceeded = true;
-    } catch (error) {
-      if (error instanceof AudioLinterQuotaExceededError) {
-        quotaExceeded = true;
-        return;
-      }
-
-      // The user asked for this — report it as a completed action, not as a
-      // failure they need to do something about.
-      if (isTaskCancelledError(error)) {
-        setFeedback("orange", buildCancelledMessage());
-        return;
-      }
-
-      if (isBackendFetchError(error)) {
-        setFeedback("red", BACKEND_UNREACHABLE_MESSAGE);
-        return;
-      }
-
-      const message = error instanceof Error ? error.message : "Unknown error.";
-      setFeedback("red", `Analysis failed: ${message}`);
-    } finally {
-      setLoading(false);
-      // A cancellation is not a failure. Recording one stored status="error"
-      // on the post, and the next background poll painted "Analysis failed or
-      // was aborted" over the cancel confirmation — permanently, since the
-      // status survives reloads.
-      if (!analysisSucceeded && !quotaExceeded && !cancelRequested) {
-        saveResultToWordPress({ status: "error" }, null, { clearPending: true }).catch(() => {});
-      }
-      if (cancelRequested) {
-        refreshUsageCards().catch(() => {});
-      }
-      cancelRequested = false;
-      cancelRefunded = false;
-    }
-  };
-
-
-  const resumePendingAnalysis = async () => {
-    if (!legalConsentGranted) {
-      return;
-    }
-
-    const pendingTaskId = wrapperEl ? String(wrapperEl.dataset.pendingTask || "").trim() : "";
-    const pendingAction = wrapperEl ? String(wrapperEl.dataset.pendingAction || "").trim() : "";
-
-    if (!pendingTaskId || pendingAction !== "analyze") {
-      return;
-    }
-
-    setLoading(true);
-    setFeedback("orange", "Resuming cloud analysis...");
-
-    let resumedSuccessfully = false;
-    let quotaExceeded = false;
-    try {
-      const finalResult = await pollTaskUntilFinished(pendingTaskId);
-      if (!finalResult || finalResult.status !== "success") {
-        throw new Error(finalResult?.message || "Analysis did not return a valid result.");
-      }
-
-      if (!renderResultCard(finalResult, { caption: "Just analyzed", filename: lastAnalyzedFilename })) {
-        const feedback = AudioLinterBuildAnalysisFeedback(finalResult);
-        setFeedback(feedback.state, feedback.message);
-      }
-      await saveResultToWordPress(finalResult, null, { clearPending: true });
-      await refreshUsageCards().catch(() => {});
-      resumedSuccessfully = true;
-    } catch (error) {
-      if (error instanceof AudioLinterQuotaExceededError) {
-        quotaExceeded = true;
-        return;
-      }
-
-      const message = error instanceof Error ? error.message : "Unknown error.";
-      setFeedback("red", `Analysis failed: ${message}`);
-      await saveResultToWordPress({ status: "error" }, null, { clearPending: true }).catch(() => {});
-    } finally {
-      setLoading(false);
-      if (wrapperEl) {
-        wrapperEl.dataset.pendingTask = "";
-        wrapperEl.dataset.pendingAction = "";
-      }
-      if (!resumedSuccessfully && !quotaExceeded) {
-        fileInput.value = "";
-        setDropzoneFilename("");
-      }
     }
   };
 
@@ -1248,16 +873,9 @@
     postTargetSelect.addEventListener("change", async () => {
       postTargetSelect.disabled = true;
       try {
-        await fetch(`${restBaseUrl}audiolinter/v1/post-target`, {
-          method: "POST",
-          headers: {
-            "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            post_id: currentPostId,
-            target: postTargetSelect.value,
-          }),
+        await editorApi.savePostTarget({
+          postId: editorState.postId,
+          target: postTargetSelect.value,
         });
         window.location.reload();
       } catch (error) {
@@ -1266,174 +884,8 @@
     });
   }
 
-  // Inline cloud fix: trigger → poll → re-analyse → show repaired result + download.
-  const runEditorFix = async () => {
-    if (isFixRunning || Number(currentPostId || 0) <= 0) {
-      return;
-    }
-    isFixRunning = true;
-    setLoading(true);
-    try {
-      editorProgress.show(8, "Preparing cloud fix…");
-      const response = await fetch(`${restBaseUrl}audiolinter/v1/trigger-fix`, {
-        method: "POST",
-        headers: {
-          "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
-          "Content-Type": "application/json",
-        },
-        // Repair against whatever this post is set to, so the fix and the
-        // verdict cannot disagree about which platform we are aiming at.
-        body: JSON.stringify({
-          post_id: currentPostId,
-          target: readPostTarget(),
-        }),
-      });
-
-      const payload = await parseJsonWithQuotaHandling(response, {
-        title: "Upgrade to unlock audio fixing",
-        message:
-          "Your quota is exhausted. Upgrade now to continue with cloud fixing.",
-      });
-      const responseData =
-        payload && typeof payload === "object" && payload.data
-          ? payload.data
-          : payload;
-      if (
-        !response.ok ||
-        !payload ||
-        !payload.success ||
-        !responseData ||
-        !responseData.task_id
-      ) {
-        throw new Error(
-          (responseData && responseData.message) ||
-            (payload && payload.message) ||
-            "The fix job could not be started."
-        );
-      }
-
-      await notifyWordPressAboutPendingTask(
-        responseData.task_id,
-        "fix",
-        currentPostId
-      );
-      editorProgress.show(40, "Repairing loudness…");
-      const fixResult = await pollTaskUntilFinished(responseData.task_id);
-      if (
-        !fixResult ||
-        fixResult.status !== "success" ||
-        !fixResult.fixed_file
-      ) {
-        throw new Error(
-          (fixResult && fixResult.message) ||
-            "The fix did not return a valid result."
-        );
-      }
-
-      currentFixedFile = fixResult.fixed_file;
-      currentFixedFilename = fixResult.fixed_filename || "";
-      fixedInserted = false;
-      fixedInsertedNote = "";
-      fixedInsertError = "";
-      fixedSavedToLibrary = false;
-      // Persist the artifact right away so Download/Insert survive a reload
-      // even if the re-analysis below is interrupted (setFixArtifact merges,
-      // so the "reanalyzing" status update keeps fixed_file).
-      await saveResultToWordPress(null, null, { fixResult }).catch(() => {});
-      if (!fixUnlimited && fixRemaining > 0) {
-        fixRemaining -= 1;
-        usageView.applyStatChip(
-          "fix",
-          { remaining: fixRemaining, limit: fixLimit },
-          "Fixes"
-        );
-      }
-
-      // Re-analyse the repaired file so the card shows the improved metrics.
-      editorProgress.show(72, "Re-analysing repaired file…");
-      let repairedRendered = false;
-      try {
-        const reanalyzeResult = await uploadApiClient.startFixedReanalysis({
-          postId: currentPostId,
-        });
-        const reResponse = reanalyzeResult.response;
-        const rePayload = reanalyzeResult.payload || {};
-        // The repair already succeeded; re-analysis only refreshes the metrics.
-        // If it can't run (quota exhausted or an error), fall through and still
-        // surface the download on the existing metrics — no upsell here, since
-        // showing the repaired file is the right outcome.
-        if (reResponse && reResponse.ok && rePayload.task_id) {
-          await notifyWordPressAboutPendingTask(
-            rePayload.task_id,
-            "analyze",
-            currentPostId
-          );
-          const finalResult = await pollTaskUntilFinished(rePayload.task_id);
-          if (finalResult && finalResult.status === "success") {
-            await saveResultToWordPress(finalResult, null, {
-              clearPending: true,
-            });
-            lastRenderKey = "";
-            renderResultCard(finalResult, {
-              caption: "Repaired",
-              filename: currentFixedFilename || lastAnalyzedFilename,
-            });
-            repairedRendered = true;
-          }
-        }
-      } catch (_reError) {
-        // Re-analysis failed — fall through and still surface the download.
-      }
-
-      if (!repairedRendered) {
-        // Starting the re-analysis flipped the stored fix status to
-        // "reanalyzing", and only a successful save flipped it back. Every
-        // failure path above is swallowed on purpose, so the post was left
-        // claiming a re-analysis was running forever — the status survives a
-        // reload and there is no second attempt to clear it.
-        await clearReanalyzingStatus();
-      }
-
-      if (!repairedRendered && lastRenderedMetrics) {
-        lastRenderKey = "";
-        renderResultCard(lastRenderedMetrics, {
-          caption: "Repaired",
-          filename: currentFixedFilename || lastAnalyzedFilename,
-        });
-      }
-
-      refreshUsageCards().catch(() => {});
-    } catch (error) {
-      if (
-        AudioLinterQuotaExceededError &&
-        error instanceof AudioLinterQuotaExceededError
-      ) {
-        return;
-      }
-
-      if (isTaskCancelledError(error)) {
-        setFeedback("orange", buildCancelledMessage());
-        return;
-      }
-
-      setFeedback(
-        "red",
-        (error && error.message) || "The audio fix could not be completed."
-      );
-    } finally {
-      isFixRunning = false;
-      setLoading(false);
-      if (cancelRequested) {
-        refreshUsageCards().catch(() => {});
-      }
-      cancelRequested = false;
-      cancelRefunded = false;
-    }
-  };
-
-  // Insert the repaired file into the post: sideload into the Media Library, then
-  // drop a core/audio block at the cursor (block editor). Returns false when no
-  // block editor is present so the caller can fall back to a Media Library note.
+  // Drop a core/audio block for the repaired file at the cursor. Returns false
+  // without a block editor, so the fix flow points to the Media Library instead.
   const insertAudioBlock = (attachmentId, url) => {
     try {
       const wpGlobal = window.wp;
@@ -1461,130 +913,113 @@
     return false;
   };
 
-  // Sideload the repaired file into the Media Library via the plugin REST
-  // route; shared by "Insert into post" and "Add to Media Library".
-  const sideloadFixedIntoLibrary = async () => {
-    const response = await fetch(
-      `${restBaseUrl}audiolinter/v1/fixes/insert-into-media`,
-      {
-        method: "POST",
-        headers: {
-          "X-WP-Nonce": config.wpRestNonce || config.nonce || "",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          post_id: currentPostId,
-          file_path: currentFixedFile,
-        }),
+  // ----- Analysis and fix runs: editor/analysis-flow.js, editor/fix-flow.js --
+  const panelUi = {
+    setFeedback,
+    setLoading,
+    showProgress: (percent, label) => editorProgress.show(percent, label),
+    renderResultCard,
+    // A fresh result; the plain-text feedback stands in if the card cannot render.
+    showResult: (metrics, options) => {
+      if (!renderResultCard(metrics, options)) {
+        const feedback = AudioLinterBuildAnalysisFeedback(metrics);
+        setFeedback(feedback.state, feedback.message);
       }
-    );
-    const payload = await parseJsonSafely(response);
-    const data =
-      payload && typeof payload === "object" && payload.data
-        ? payload.data
-        : payload;
-    if (
-      !response.ok ||
-      !payload ||
-      !payload.success ||
-      !data ||
-      !data.attachment_id
-    ) {
-      throw new Error(
-        (data && data.message) ||
-          (payload && payload.message) ||
-          "The repaired file could not be added to the media library."
-      );
-    }
-    return data;
+    },
+    clearFileSelection: () => {
+      fileInput.value = "";
+      setDropzoneFilename("");
+    },
+    markButtonBusy: (selector, label) => {
+      const button = feedbackEl.querySelector(selector);
+      if (button) {
+        button.disabled = true;
+        button.textContent = label;
+      }
+    },
   };
 
-  const rerenderRepairedCard = () => {
-    lastRenderKey = "";
-    if (lastRenderedMetrics) {
-      renderResultCard(lastRenderedMetrics, {
-        caption: "Repaired",
-        filename: currentFixedFilename || lastAnalyzedFilename,
-      });
-    }
+  const runDeps = {
+    state: editorState,
+    ui: panelUi,
+    save: saveResultToWordPress,
+    notifyPendingTask: notifyWordPressAboutPendingTask,
+    pollTask: pollTaskUntilFinished,
+    refreshUsage: refreshUsageCards,
+    isTaskCancelled: isTaskCancelledError,
+    cancelledMessage: buildCancelledMessage,
+    QuotaExceededError: AudioLinterQuotaExceededError,
   };
 
-  const runInsertFixedIntoPost = async () => {
-    if (!currentFixedFile || fixedInserted) {
-      return;
-    }
-    fixedInsertError = "";
-    const clicked = feedbackEl.querySelector("[data-al-insert]");
-    if (clicked) {
-      clicked.disabled = true;
-      clicked.textContent = "Inserting…";
-    }
-    try {
-      const data = await sideloadFixedIntoLibrary();
-      const insertedAsBlock = insertAudioBlock(
-        Number(data.attachment_id),
-        String(data.url || "")
-      );
-      fixedInserted = true;
-      fixedSavedToLibrary = true;
-      fixedInsertedNote = insertedAsBlock
-        ? "Added to this post."
-        : "Added to your Media Library — insert it from there.";
-    } catch (error) {
-      fixedInsertError =
-        (error && error.message) ||
-        "The repaired file could not be added to the post.";
-    } finally {
-      rerenderRepairedCard();
-    }
-  };
+  const analysisFlow = window.AudioLinterAnalysisFlow.createAnalysisFlow({
+    ...runDeps,
+    readFileInput: () => ({
+      file: fileInput.files && fileInput.files[0],
+      value: fileInput.value,
+    }),
+    uploadFile: uploadAudioViaStorage,
+    importMedia: importMediaAndStartAnalysis,
+    handleQuotaPayload,
+    resolveUploadError: resolveUploadErrorMessage,
+    messages,
+    maxUploadBytes: uploadMaxFileSizeBytes,
+    maxUploadLabel: AudioLinterFormatBytes(uploadMaxFileSizeBytes),
+    consentGranted: legalConsentGranted,
+    // A job recorded on the post, rendered into the panel by the server.
+    pendingTask: {
+      read: () => ({
+        taskId: wrapperEl ? String(wrapperEl.dataset.pendingTask || "").trim() : "",
+        action: wrapperEl ? String(wrapperEl.dataset.pendingAction || "").trim() : "",
+      }),
+      clear: () => {
+        if (wrapperEl) {
+          wrapperEl.dataset.pendingTask = "";
+          wrapperEl.dataset.pendingAction = "";
+        }
+      },
+    },
+  });
 
-  const runSaveFixedToLibrary = async () => {
-    if (!currentFixedFile || fixedSavedToLibrary) {
-      return;
-    }
-    fixedInsertError = "";
-    const clicked = feedbackEl.querySelector("[data-al-save-media]");
-    if (clicked) {
-      clicked.disabled = true;
-      clicked.textContent = "Saving…";
-    }
-    try {
-      await sideloadFixedIntoLibrary();
-      fixedSavedToLibrary = true;
-    } catch (error) {
-      fixedInsertError =
-        (error && error.message) ||
-        "The repaired file could not be added to the media library.";
-    } finally {
-      rerenderRepairedCard();
-    }
-  };
+  const fixFlow = window.AudioLinterFixFlow.createFixFlow({
+    ...runDeps,
+    api: editorApi,
+    parseFixStart: (response) =>
+      parseJsonWithQuotaHandling(response, {
+        title: "Upgrade to unlock audio fixing",
+        message: "Your quota is exhausted. Upgrade now to continue with cloud fixing.",
+      }),
+    startReanalysis: (args) => uploadApiClient.startFixedReanalysis(args),
+    readTarget: readPostTarget,
+    showFixesLeft: (remaining) =>
+      usageView.applyStatChip("fix", { remaining, limit: fixLimit }, "Fixes"),
+    fixUnlimited,
+    insertAudioBlock,
+  });
 
   // Delegated actions for the JS-rendered result card (fix + download + insert).
   feedbackEl.addEventListener("click", (event) => {
     const fixButton = event.target.closest("[data-al-fix]");
     if (fixButton) {
       event.preventDefault();
-      void runEditorFix();
+      void fixFlow.run();
       return;
     }
     const insertButton = event.target.closest("[data-al-insert]");
     if (insertButton) {
       event.preventDefault();
-      void runInsertFixedIntoPost();
+      void fixFlow.insertIntoPost();
       return;
     }
     const saveMediaButton = event.target.closest("[data-al-save-media]");
     if (saveMediaButton) {
       event.preventDefault();
-      void runSaveFixedToLibrary();
+      void fixFlow.saveToLibrary();
       return;
     }
     const downloadButton = event.target.closest("[data-al-download]");
     if (downloadButton) {
       event.preventDefault();
-      const url = buildFixedDownloadUrl(currentFixedFile);
+      const url = buildFixedDownloadUrl(editorState.fixedFile);
       if (url) {
         // A dedicated <a download> is more robust than navigating the editor
         // tab: it honours the endpoint's attachment filename and never leaves
@@ -1607,18 +1042,18 @@
       return;
     }
 
-    if (isProcessing) {
+    if (editorState.isProcessing) {
       return;
     }
 
-    selectedMediaItem = null;
+    editorState.selectedMediaItem = null;
     resetFeedbackForReanalyze();
 
     const hasFile = fileInput.files && fileInput.files.length > 0;
     setDropzoneFilename(hasFile ? fileInput.files[0].name : "");
 
     if (autoAnalyzeEnabled && hasFile) {
-      void startAnalysis();
+      void analysisFlow.start();
     }
   });
 
@@ -1630,7 +1065,7 @@
       return;
     }
 
-    void startAnalysis();
+    void analysisFlow.start();
   });
 
   mediaButton.addEventListener("click", (event) => {
@@ -1641,7 +1076,7 @@
       return;
     }
 
-    if (isProcessing || isStatusLocked || !window.wp || !wp.media) {
+    if (editorState.isProcessing || editorState.isStatusLocked || !window.wp || !wp.media) {
       return;
     }
 
@@ -1662,60 +1097,29 @@
         return;
       }
 
-      const attachment = selection.toJSON();
-      selectedMediaItem = {
-        id: Number(attachment.id || 0),
-        url: String(attachment.url || "").trim(),
-        filename: String(
-          attachment.filename ||
-          attachment.title ||
-          attachment.name ||
-          "media-library-audio"
-        ).trim(),
-        fileSizeBytes: Number(attachment.filesizeInBytes || attachment.filesize || 0),
-        mimeType: String(attachment.mime || "").trim(),
-      };
-
-      if (
-        !selectedMediaItem.url ||
-        !selectedMediaItem.filename ||
-        selectedMediaItem.fileSizeBytes <= 0 ||
-        !selectedMediaItem.mimeType
-      ) {
-        selectedMediaItem = null;
-        setFeedback(
-          "red",
-          "The selected media item does not expose the required audio metadata."
-        );
+      // Missing metadata or a format the analysis does not take is refused
+      // here, at the moment of choosing, not after a full upload.
+      const picked = messages.mediaItemFromAttachment(selection.toJSON());
+      if (!picked.item) {
+        editorState.selectedMediaItem = null;
+        setFeedback("red", picked.error);
         return;
       }
-
-      // The media picker lists every audio attachment, including formats the
-      // analysis does not accept (OGG, FLAC, …). Rejecting them here names the
-      // problem at the moment of choosing; letting them through meant a full
-      // upload first and then a bare "unsupported file format".
-      if (!isSupportedAudioFilename(selectedMediaItem.filename)) {
-        selectedMediaItem = null;
-        setFeedback(
-          "red",
-          `This format is not supported. Please choose a ${SUPPORTED_AUDIO_EXTENSIONS.join(", ")} file.`
-        );
-        return;
-      }
+      editorState.selectedMediaItem = picked.item;
 
       fileInput.value = "";
-      setDropzoneFilename(selectedMediaItem.filename);
+      setDropzoneFilename(editorState.selectedMediaItem.filename);
       resetFeedbackForReanalyze();
       setFeedback(
         "green",
         // The filename comes from the Media Library, i.e. from whoever uploaded
         // it — escape it even though the surrounding string is our own markup.
-        `Selected from media library: <strong>${escapeHtml(selectedMediaItem.filename)}</strong><br><small>${escapeHtml(AudioLinterFormatBytes(selectedMediaItem.fileSizeBytes))}</small>`,
+        `Selected from media library: <strong>${escapeHtml(editorState.selectedMediaItem.filename)}</strong><br><small>${escapeHtml(AudioLinterFormatBytes(editorState.selectedMediaItem.fileSizeBytes))}</small>`,
         { isHtml: true }
       );
 
       if (autoAnalyzeEnabled) {
-        void startAnalysis();
+        void analysisFlow.start();
       }
     });
 
@@ -1747,7 +1151,7 @@
         lockAnalysisUi(
           "⚠️ Please save this post as a draft first before starting the audio analysis."
         );
-      } else if (!isStatusLocked) {
+      } else if (!editorState.isStatusLocked) {
         // Saving: controls off for the moment, the panel keeps its content.
         lockAnalysisUi(null);
       }
@@ -1756,14 +1160,14 @@
 
     const editorPostId = Number(editor.getCurrentPostId() || 0);
     if (editorPostId > 0) {
-      currentPostId = editorPostId;
+      editorState.postId = editorPostId;
       config.postId = editorPostId;
     }
 
     unlockAnalysisUi();
   };
 
-  resumePendingAnalysis().catch(() => {});
+  analysisFlow.resume().catch(() => {});
 
   updateUIState();
   if (window.wp && wp.data && typeof wp.data.subscribe === "function") {

@@ -2882,6 +2882,42 @@
   text-shadow: 0 0 6px rgb(61 220 132 / 0.35);
 }
 
+/* A result that has just come in: the pencil circles each remark (dashoffset
+   1 → 0 on pathLength="1", solid at the end), then writes it left to right.
+   Stored results and reduced motion show the final state at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .audiolinter-screen--draw .audiolinter-screen__stroke {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: audiolinter-pencil-draw 650ms cubic-bezier(0.35, 0.1, 0.25, 1) forwards;
+    animation-delay: calc(var(--al-note-index, 0) * 450ms + 200ms);
+  }
+
+  .audiolinter-screen--draw .audiolinter-screen__note {
+    clip-path: inset(-25% 100% -25% -25%);
+    animation: audiolinter-pencil-write 450ms ease-out forwards;
+    animation-delay: calc(var(--al-note-index, 0) * 450ms + 650ms);
+  }
+}
+
+@keyframes audiolinter-pencil-draw {
+  99% {
+    stroke-dashoffset: 0;
+    stroke-dasharray: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+    stroke-dasharray: none;
+  }
+}
+
+@keyframes audiolinter-pencil-write {
+  to {
+    clip-path: inset(-25% -25% -25% -25%);
+  }
+}
+
 /* Quota as a segmented LED meter (overview). The used share lights amber. */
 .audiolinter-meter {
   --al-level: 0;
